@@ -11,44 +11,87 @@ logging.basicConfig(level=logging.INFO)
 # --- PETIT SITE POUR RENDER - NE PAS ENLEVER, GARDIEN ---
 app_flask = Flask(__name__)
 
-@app_flask.route('/')
+@app_flask.route("/")
 def home():
     return "KITTRA GARDIEN est en vie !"
 
 def run_flask():
     port = int(os.environ.get("PORT", 10000))
     app_flask.run(host="0.0.0.0", port=port)
+
 # --- FIN PETIT SITE ---
 
+def faire_clavier(coupons):
+    lignes = []
+    for c in coupons:
+        texte = c["nom"] + " - " + c["mise"] + " - ORANGE"
+        btn = InlineKeyboardButton(texte, callback_data=c["id"])
+        lignes.append([btn])
+    return InlineKeyboardMarkup(lignes)
+
+def couper_texte(txt):
+    # Telegram limite a 4096 caracteres, on coupe, Gardien
+    if len(txt) <= 4000:
+        return [txt]
+    morceaux = []
+    debut = 0
+    while debut < len(txt):
+        morceaux.append(txt[debut:debut + 4000])
+        debut = debut + 4000
+    return morceaux
+
+async def envoyer_long(message_obj, txt, clavier=None):
+    parts = couper_texte(txt)
+    for i in range(len(parts)):
+        part = parts[i]
+        if i == len(parts) - 1 and clavier is not None:
+            await message_obj.reply_text(part, reply_markup=clavier)
+        else:
+            await message_obj.reply_text(part)
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("🧠 KITTRA GARDIEN actif.\nEnvoie: Arsenal vs Man City\nOu: /duel Arsenal vs Man City")
+    msg = "KITTRA GARDIEN actif.\nEnvoie: Arsenal vs Man City\nOu: /duel Arsenal vs Man City"
+    await update.message.reply_text(msg)
+
+async def lancer_analyse(message_obj, txt_brut):
+    if "vs" not in txt_brut.lower():
+        await message_obj.reply_text("Exemple: Arsenal vs Man City")
+        return
+    parties = txt_brut.split("vs", 1)
+    a = parties[0].strip()
+    b = parties[1].strip()
+    if not a or not b:
+        await message_obj.reply_text("Exemple: Arsenal vs Man City")
+        return
+    attente = "Cerveau cherche " + a + " vs " + b + "... Tavily + API-Football, 70b decide..."
+    await message_obj.reply_text(attente)
+    try:
+        res, coupons = cerveau_controle_corps(a, b)
+    except Exception as e:
+        await message_obj.reply_text("Erreur cerveau: " + str(e))
+        return
+    kb = faire_clavier(coupons)
+    await envoyer_long(message_obj, res, kb)
 
 async def duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     txt = " ".join(context.args)
-    if "vs" not in txt:
+    if "vs" not in txt.lower():
         await update.message.reply_text("Exemple: /duel Arsenal vs Man City")
         return
-    a, b = [x.strip() for x in txt.split("vs", 1)]
-    await update.message.reply_text(f"🧠 Cerveau cherche {a} vs {b} sur 4 API...")
-    res, coupons = cerveau_controle_corps(a, b)
-    kb = [[InlineKeyboardButton(f"{c['nom']} - {c['mise']} - 🟠", callback_data=c["id"])] for c in coupons]
-    await update.message.reply_text(res, reply_markup=InlineKeyboardMarkup(kb))
+    await lancer_analyse(update.message, txt)
 
 async def message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     txt = update.message.text.strip()
     if "vs" not in txt.lower():
         return
-    a, b = [x.strip() for x in txt.split("vs", 1)]
-    await update.message.reply_text(f"🧠 Cerveau cherche {a} vs {b}...")
-    res, coupons = cerveau_controle_corps(a, b)
-    kb = [[InlineKeyboardButton(f"{c['nom']} - {c['mise']} - 🟠", callback_data=c["id"])] for c in coupons]
-    await update.message.reply_text(res, reply_markup=InlineKeyboardMarkup(kb))
+    await lancer_analyse(update.message, txt)
 
 async def bouton(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     msg = basculer_bouton(q.data)
-    await q.edit_message_text(f"{msg}\n\nNe rejoue pas si c'est VERT, Gardien.")
+    texte = msg + "\n\nNe rejoue pas si c est VERT, Gardien."
+    await q.edit_message_text(texte)
 
 if __name__ == "__main__":
     if not TOKEN:
