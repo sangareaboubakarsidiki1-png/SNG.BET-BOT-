@@ -1,42 +1,33 @@
-# app.py - KITTRA - Porte + Bot en meme temps
-import os
-import threading
-import time
-import traceback
+# app.py - KITTRA GARDIEN - Garde la porte PORT 10000
+# Rôle : Flask seul. Il lance main.py en fond avec threading.Thread. Il ne fait que ça.
+import os, threading, time
 from flask import Flask
-
 app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return "SNG.BET-BOT est en vie - Gardien", 200
+    return "KITTRA GARDIEN en ligne - sng-bet-bot - @sng_bet_bot"
 
 @app.route("/health")
 def health():
-    return "OK", 200
+    return "OK"
 
-def lancer_bot():
-    print("app.py : Je lance main.py en fond.", flush=True)
+def lancer_main():
+    time.sleep(2)
     try:
-        time.sleep(2)
-        print("app.py : J'importe main.py...", flush=True)
         import main
-        print("app.py : main.py importe, je lance polling_secours...", flush=True)
-        if hasattr(main, "polling_secours"):
-            main.polling_secours()
+        if hasattr(main, "lancer_bot"):
+            main.lancer_bot()
         elif hasattr(main, "main"):
             main.main()
-        else:
-            print("app.py : ERREUR - main.py n'a pas polling_secours()", flush=True)
     except Exception as e:
-        print(f"app.py : ERREUR FATALE : {e}", flush=True)
-        traceback.print_exc()
+        print(f"app.py main erreur: {e}")
 
-print("app.py : Demarrage...", flush=True)
-threading.Thread(target=lancer_bot, daemon=True).start()
-print("app.py : Thread lance.", flush=True)
+# Lance une seule fois même si Render recharge
+if not getattr(app, "_thread_lance", False):
+    app._thread_lance = True
+    threading.Thread(target=lancer_main, daemon=True).start()
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    print(f"app.py : J'ouvre la porte sur PORT {port}", flush=True)
+    port = int(os.getenv("PORT", "10000"))
     app.run(host="0.0.0.0", port=port)
