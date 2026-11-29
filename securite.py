@@ -1,58 +1,37 @@
-# securite.py - Protection du bot - VERSION CORRIGEE QUI MATCH AVEC main.py + equipe.py + app.py
-# ROLE : LE GARDE DU CORPS - Il verifie, il ne decide pas, il ne fait pas de duel, il ne fait pas de coupon
-# REGLE : 0 doublon, 0 fonction de test, 0 cle en dur. Cles dans Render -> Variables d'environnement
-# Il est appele par main.py avant d'envoyer sur Telegram, et par kittra_cerveau.py avant de faire un coupon
-
-import os
-import hashlib
-from datetime import datetime
+# securite.py - KITTRA GARDIEN - Garde du corps
+# Vérifie secrets, vérifie coupons. Dit True si c'est bon.
+import os, re
 
 def verifier_secrets():
-    # Noms qui matchent avec main.py, Gardien : TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, API1, API2
     manquants = []
-    if not os.getenv("TELEGRAM_TOKEN"):
-        manquants.append("TELEGRAM_TOKEN")
-    if not os.getenv("TELEGRAM_CHAT_ID"):
-        manquants.append("TELEGRAM_CHAT_ID")
-    if not os.getenv("API1"):
-        manquants.append("API1")
-    if not os.getenv("API2"):
-        manquants.append("API2")
+    for k in ["TELEGRAM_TOKEN", "BRAIN_API_KEY"]:
+        v = os.getenv(k,"") or os.getenv("OPENROUTER_API_KEY" if k=="BRAIN_API_KEY" else k,"")
+        if not v: manquants.append(k)
     if manquants:
-        return False, manquants
-    return True, []
-
-def verifier_coupon_securite(coupon):
-    # Regle Gardien : ecart < 2 = pas de coupon, plus de 5 matchs = pas de coupon
-    if not coupon:
-        return False, "Aucun match favori trouve (ecart < 2). Pas de coupon."
-    if len(coupon) > 5:
-        return False, "Trop de matchs, on limite a 5."
-    return True, "OK"
-
-def _hash_texte(texte):
-    # On passe de md5 a sha256, Gardien, c'est plus sur, c'est le nouveau standard
-    return hashlib.sha256(texte.encode()).hexdigest()
-
-def deja_envoye_aujourd_hui(texte_coupon):
-    # Evite le double envoi sur Telegram, Gardien, si Render reveille le bot 2 fois
-    try:
-        if not os.path.exists("dernier_coupon.txt"):
-            return False
-        with open("dernier_coupon.txt", "r", encoding="utf-8") as f:
-            contenu = f.read()
-        today = datetime.now().strftime("%Y-%m-%d")
-        h = _hash_texte(texte_coupon)
-        return today in contenu and h in contenu
-    except Exception:
+        print(f"⚠️ securite: manquants {manquants}")
         return False
+    print("✅ securite: secrets OK")
+    return True
 
-def sauvegarder_coupon(texte_coupon):
-    # Apres avoir envoye, on tamponne, Gardien, pour ne pas renvoyer 2 fois
-    try:
-        today = datetime.now().strftime("%Y-%m-%d")
-        h = _hash_texte(texte_coupon)
-        with open("dernier_coupon.txt", "w", encoding="utf-8") as f:
-            f.write(f"{today}\n{h}")
-    except Exception as e:
-        print(f"Erreur sauvegarde: {e}")
+def verifier_coupon(coupon):
+    # 1 coupon = 1 ticket, doit avoir id, contenu, pct, mise
+    if not isinstance(coupon, dict): return False
+    for champ in ["id","contenu","pct","mise"]:
+        if champ not in coupon: return False
+    if not (0 <= coupon["pct"] <= 100): return False
+    if coupon["mise"] not in ["40%","20%","10%"]: return False
+    return True
+
+def verifier_5_coupons(coupons):
+    if len(coupons) != 5: return False
+    total = sum([int(c["mise"].replace("%","")) for c in coupons])
+    if total != 100: return False  # 40+20+20+10+10 = 100%
+    for c in coupons:
+        if not verifier_coupon(c): return False
+    return True
+
+def nettoyer_texte(t):
+    # Enlève clés si jamais elles fuient dans Telegram
+    t = re.sub(r"sk-or-[A-Za-z0-9_-]+", "[CLE CACHEE]", t)
+    t = re.sub(r"\d{9,}:AA[A-Za-z0-9_-]+", "[TOKEN CACHE]", t)
+    return t
