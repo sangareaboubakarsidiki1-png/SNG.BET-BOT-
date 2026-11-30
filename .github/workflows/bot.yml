@@ -1,31 +1,36 @@
-name: SNG BET BOT
+name: SNG BET BOT - Verif seulement, ne lance PAS le bot
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
-  schedule:
-    - cron: '0 7 * * 1'
 
 jobs:
-  run-bot:
+  check-code:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Installer les dependances
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Lancer le bot
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
-        run: python main.py
+      - name: Verifier que Python comprend le code
+        run: |
+          python -m py_compile main.py
+          python -m py_compile kittra_cerveau.py
+          python -m py_compile app.py
+          python -m py_compile systeme/__init__.py
+          python -m py_compile systeme/equipe.py
+          echo "OK - Code propre, Render peut deployer"
 
+  # NE JAMAIS remettre python main.py ici
+  # Render est le SEUL qui lance le bot
+  # Sinon: Conflict getUpdates + bot mort
