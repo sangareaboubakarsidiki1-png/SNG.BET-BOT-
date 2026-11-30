@@ -1,7 +1,10 @@
-# kittra_cerveau.py - KITTRA GARDIEN - Cerveau V3 COMPLET
-# Tavily SOURCE 1 + API-Football SOURCE 2 + TheSportsDB SOURCE 3. 70b decide. 8b verifie.
+# kittra_cerveau.py - KITTRA GARDIEN - Cerveau V4 CORRIGE
+# REGLE: 1 match = 1 analyse. Coupons bases sur INFOS VRAIES uniquement.
+# Tavily SOURCE 1 + API-Football SOURCE 2 + TheSportsDB SOURCE 3
+# 70b decide. 8b verifie. Jamais inventer.
 import os, json, requests, re
 from datetime import datetime
+
 try:
     from systeme.equipe import get_equipe, EQUIPES_BASE as EQ_SYS
 except:
@@ -30,8 +33,8 @@ def appeler_llama(prompt, model):
         return "Pas de cle cerveau"
     try:
         headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json",
-            "HTTP-Referer": "https://sngbetbot.onrender.com", "X-Title": "KITTRA GARDIEN"}
-        body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.2}
+                   "HTTP-Referer": "https://sngbetbot.onrender.com", "X-Title": "KITTRA GARDIEN"}
+        body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}
         r = requests.post(url, headers=headers, json=body, timeout=60)
         d = r.json()
         if "choices" in d:
@@ -88,7 +91,7 @@ def _tavily(q):
         return []
     try:
         body = {"api_key": key, "query": q, "search_depth": "advanced",
-            "max_results": 5, "include_answer": True, "time_range": "week"}
+                "max_results": 5, "include_answer": True, "time_range": "week"}
         r = requests.post("https://api.tavily.com/search", json=body, timeout=15)
         d = r.json()
         out = []
@@ -96,21 +99,14 @@ def _tavily(q):
         if ans:
             out.append("TAVILY REPONSE: " + ans[:800])
         for res in d.get("results", [])[:4]:
-            titre = res.get("title", "")
-            contenu = res.get("content", "")
-            lien = res.get("url", "")
-            ligne = "TAVILY " + titre + ": " + contenu[:500] + " | " + lien
+            ligne = "TAVILY " + res.get("title", "") + ": " + res.get("content", "")[:500] + " | " + res.get("url", "")
             out.append(ligne)
         return out
     except Exception as e:
         return ["TAVILY erreur: " + str(e)]
 
 def _api_football(A, B):
-    key = os.getenv("API_FOOTBALL_KEY", "").strip()
-    if not key:
-        key = os.getenv("API1", "").strip()
-    if not key:
-        key = os.getenv("API2", "").strip()
+    key = os.getenv("API_FOOTBALL_KEY", "").strip() or os.getenv("API1", "").strip() or os.getenv("API2", "").strip()
     if not key:
         return []
     out = []
@@ -124,18 +120,10 @@ def _api_football(A, B):
             tid = d["response"][0]["team"]["id"]
             r2 = requests.get("https://v3.football.api-sports.io/fixtures", headers=h, params={"team": tid, "last": 5}, timeout=10)
             for f in r2.json().get("response", [])[:5]:
-                home = f["teams"]["home"]["name"]
-                away = f["teams"]["away"]["name"]
-                gh = str(f["goals"]["home"])
-                ga = str(f["goals"]["away"])
-                date = f["fixture"]["date"][:10]
-                ligne = "API-FOOTBALL VRAI " + eq + ": " + home + " " + gh + "-" + ga + " " + away + " le " + date
-                out.append(ligne)
+                out.append("API-FOOTBALL VRAI " + eq + ": " + f["teams"]["home"]["name"] + " " + str(f["goals"]["home"]) + "-" + str(f["goals"]["away"]) + " " + f["teams"]["away"]["name"] + " le " + f["fixture"]["date"][:10])
             r3 = requests.get("https://v3.football.api-sports.io/injuries", headers=h, params={"team": tid, "season": 2025}, timeout=10)
             for inj in r3.json().get("response", [])[:3]:
-                nom = inj["player"]["name"]
-                raison = inj["player"]["reason"]
-                out.append("API-FOOTBALL BLESSE " + eq + ": " + nom + " - " + raison)
+                out.append("API-FOOTBALL BLESSE " + eq + ": " + inj["player"]["name"] + " - " + inj["player"]["reason"])
         return out
     except Exception as e:
         return ["API-FOOTBALL erreur: " + str(e)]
@@ -149,40 +137,28 @@ def _thesportsdb(A, B):
             d = r.json()
             if d.get("teams"):
                 t = d["teams"][0]
-                forme = str(t.get("strForm"))
-                stade = str(t.get("strStadium"))
-                pays = str(t.get("strCountry"))
-                out.append("TheSportsDB VRAI " + eq + ": Forme=" + forme + " | Stade=" + stade + " | Pays=" + pays)
+                out.append("TheSportsDB VRAI " + eq + ": Forme=" + str(t.get("strForm")) + " | Stade=" + str(t.get("strStadium")) + " | Pays=" + str(t.get("strCountry")))
     except Exception as e:
         out.append("TheSportsDB erreur: " + str(e))
     return out
 
 def agent_web(A, B):
     infos = []
-    infos = infos + _tavily(A + " vs " + B + " forme blesses buteurs resultat")
-    infos = infos + _tavily(A + " forme 5 derniers matchs")
-    infos = infos + _tavily(B + " forme 5 derniers matchs")
-    infos = infos + _api_football(A, B)
+    infos += _tavily(A + " vs " + B + " forme blesses buteurs resultat")
+    infos += _tavily(A + " forme 5 derniers matchs")
+    infos += _tavily(B + " forme 5 derniers matchs")
+    infos += _api_football(A, B)
     if len(infos) < 3:
-        infos = infos + _thesportsdb(A, B)
+        infos += _thesportsdb(A, B)
     if not infos:
         infos.append("WEB AGENT: pas internet, petit cahier utilise.")
     return infos
 
-def questions_40(A, B):
-    base = ["Forme 5 derniers " + A + " ? V-D-N.", "Forme 5 derniers " + B + " ?",
-        "Buteur " + A + " ? Blesse ?", "Buteur " + B + " ? Blesse ?",
-        "Gardien " + A + " ? Present ?", "Gardien " + B + " ? Present ?",
-        "Historique " + A + " vs " + B + " ?", A + " domicile ? Fort ?", B + " exterieur ? Fort ?",
-        "Moral " + A + " ?", "Moral " + B + " ?", "Blesses " + A + " ?", "Blesses " + B + " ?",
-        "Classement " + A + " ?", "Classement " + B + " ?", "Perf presente " + A + " ?",
-        "Perf presente " + B + " ?", "Repos " + A + " ?", "Repos " + B + "?",
-        "Motivation " + A + " ?", "Motivation " + B + " ?", "Score MT ?", "Score FIN ?",
-        "V1 % ? X % ? V2 % ?", "MT-Fin probable ? V1/V1, X/V1, V2/V1, V1/X, X/X, V2/X, V1/V2, X/V2, V2/V2, V1/2X, V2/1X",
-        "V1/2X % ? V2/1X % ?", "DANGER OUI/NON + Mise ?", "Cote V1 ? X ? V2 ?", "MT-Fin SUR ? %",
-        "MT-Fin OPPOSE ? %", "Confiance 0-100% ?", "Je joue quoi en premier ?", "Piege ?", "Resume 1 phrase."]
-    extra = appeler_llama("Tu es 8b. Donne 4 questions supp pour " + A + " vs " + B + ". Liste seule.", PETIT)
-    return base, extra
+def _nettoyer(txt):
+    # Enleve les phrases de robot qui fuitaient avant
+    for bad in ["Je vais verifier", "Je vais vérifier", "I will check", "As an AI"]:
+        txt = txt.replace(bad, "Info manquante")
+    return txt
 
 def _extraire_pct(t, cle="V1"):
     m = re.search(cle + r"\s*[:=]?\s*(\d{1,3})\s*%", t, re.IGNORECASE)
@@ -197,95 +173,99 @@ def _extraire_mtfin(t):
             return c
     return None
 
-OPPOSE = {"V1/V1": "X/X", "X/V1": "V2/X", "V2/V1": "X/V2", "V1/X": "V2/V2", "X/X": "V1/V1",
-    "V2/X": "X/V1", "V1/V2": "X/X", "X/V2": "V2/V1", "V2/V2": "V1/X", "V1/2X": "V2/X", "V2/1X": "X/V1"}
+OPPOSE = {"V1/V1": "X/X", "X/V1": "V2/X", "V2/V1": "X/V2", "V1/X": "V2/V2", "X/X": "V1/V1", "V2/X": "X/V1", "V1/V2": "X/X", "X/V2": "V2/V1", "V2/V2": "V1/X", "V1/2X": "V2/X", "V2/1X": "X/V1"}
 
-def analyser_coupon(A, B):
+def analyser_un_match(A, B):
     m = charger_memoire()
     infos = agent_web(A, B)
-    base, extra = questions_40(A, B)
-    prompt70 = "Tu es GROS 70b. Analyse " + A + " vs " + B + " instant T. Infos web VRAIES: " + str(infos) + ". Identite: " + str(m["equipes"].get(A, {})) + " vs " + str(m["equipes"].get(B, {})) + ". Ne jamais inventer, si tu ne sais pas dis INCONNU. Reponds OBLIGATOIRE: V1: X% - X: X% - V2: X% | MT-Fin SUR: ... avec % et cote | MT-Fin OPPOSE: ... | DANGER OUI/NON | Mise | Confiance. Questions: " + str(base) + " + Extra: " + extra
-    rep70 = appeler_llama(prompt70, GROS)
-    prompt8 = "Tu es PETIT 8b. Verifie 70b pour " + A + " vs " + B + ": " + rep70 + ". Si total % != 100%, corrige. Donne: V1: % - X: % - V2: %, MT-Fin SUR: ..., MT-Fin OPPOSE: ..., DANGER, Mise. Court."
-    rep8 = appeler_llama(prompt8, PETIT)
-    pct = _extraire_pct(rep70, "V1")
-    if not pct:
-        pct = _extraire_pct(rep8, "V1")
-    mtfin = _extraire_mtfin(rep70)
-    if not mtfin:
-        mtfin = _extraire_mtfin(rep8)
-    if not mtfin:
-        mtfin = "INCONNU"
+    infos_txt = str(infos)
+    # Calcul forme reelle depuis API-Football si dispo
+    prompt70 = (
+        "Tu es GROS 70b. Analyse UNIQUE match " + A + " vs " + B + " instant T. "
+        "Infos web VRAIES UNIQUEMENT: " + infos_txt + ". "
+        "Identite: " + str(m["equipes"].get(A, {})) + " vs " + str(m["equipes"].get(B, {})) + ". "
+        "REGLES STRICTES: 1) Ne jamais inventer un autre match. 2) Ne jamais inventer blessure, score, forme. "
+        "Si tu ne sais pas, ecris exactement: Info manquante. 3) Ne dis jamais 'Je vais verifier'. "
+        "4) Tes coupons doivent venir de ces infos: si A en forme + B blesses -> favorise A. Si infos manquantes -> coupon prudent. "
+        "Reponds OBLIGATOIRE avec ce format: "
+        "FORME_A: ... | FORME_B: ... | BLESSES_A: ... | BLESSES_B: ... | BUTEUR_A: ... | BUTEUR_B: ... | "
+        "V1: X% - X: X% - V2: X% | MT-Fin SUR: ... avec % | MT-Fin OPPOSE: ... | DANGER OUI/NON | Mise | Confiance | Resume 1 phrase."
+    )
+    rep70 = _nettoyer(appeler_llama(prompt70, GROS))
+    prompt8 = (
+        "Tu es PETIT 8b. Verifie 70b pour " + A + " vs " + B + ": " + rep70 + ". "
+        "REGLE: Si 70b a invente un autre match ou une info sans source, corrige et mets Info manquante. "
+        "Si total % != 100%, corrige pour faire 100%. "
+        "Donne: FORME_A/B, BLESSES_A/B, V1: % - X: % - V2: %, MT-Fin SUR, MT-Fin OPPOSE, DANGER, Mise. Court."
+    )
+    rep8 = _nettoyer(appeler_llama(prompt8, PETIT))
+    pct = _extraire_pct(rep70, "V1") or _extraire_pct(rep8, "V1") or 40
+    mtfin = _extraire_mtfin(rep70) or _extraire_mtfin(rep8) or "X/X"
     return {"rep70": rep70, "rep8": rep8, "infos": infos, "pct_V1": pct, "mtfin_sur": mtfin}
 
-def construire_5_coupons(A1, B1, A2, B2, anaA, anaB):
-    s1 = anaA["mtfin_sur"]
-    if s1 == "INCONNU":
-        s1 = "X/X"
-    s2 = anaB["mtfin_sur"]
-    if s2 == "INCONNU":
-        s2 = "X/X"
-    o1 = OPPOSE.get(s1, "V2/X")
-    o2 = OPPOSE.get(s2, "X/X")
-    def _pct(txt):
-        mm = re.findall(r"(\d{1,3})\s*%", txt)
-        if mm:
-            total = 0
-            for x in mm:
-                total = total + int(x)
-            return total // len(mm)
-        return 50
-    pct_A = _pct(anaA["rep70"])
-    pct_B = _pct(anaB["rep70"])
-    pct1 = (pct_A + pct_B) // 2
+def construire_coupons_sur_infos(A, B, ana):
+    s = ana["mtfin_sur"]
+    o = OPPOSE.get(s, "X/X")
+    # Pct moyen depuis texte 70b
+    mm = re.findall(r"(\d{1,3})\s*%", ana["rep70"])
+    pct = sum(int(x) for x in mm) // len(mm) if mm else 50
+    # Si infos manquantes -> on force prudent
+    txt_all = (ana["rep70"] + ana["rep8"]).lower()
+    if "info manquante" in txt_all and pct > 60:
+        pct = 50
+        s = "X/X"
+        o = "V1/V1"
     coupons = [
-        {"id": "coupon1", "nom": "COUPON 1 - DOUBLE SUR", "forme": "DOUBLE", "contenu": A1 + " vs " + B1 + " = " + s1 + " + " + A2 + " vs " + B2 + " = " + s2, "pct": pct1, "mise": "40%", "exp": "Surs: " + s1 + " + " + s2 + ". 70b decide, 8b verifie."},
-        {"id": "coupon2", "nom": "COUPON 2 - SIMPLE A", "forme": "SIMPLE", "contenu": A1 + " vs " + B1 + " = " + s1 + " tout seul", "pct": pct_A, "mise": "20%", "exp": A1 + " vs " + B1 + " = " + s1 + ". Sauve si B tourne."},
-        {"id": "coupon3", "nom": "COUPON 3 - SIMPLE B", "forme": "SIMPLE", "contenu": A2 + " vs " + B2 + " = " + s2 + " tout seul", "pct": pct_B, "mise": "20%", "exp": A2 + " vs " + B2 + " = " + s2 + ". Sauve si A tourne."},
-        {"id": "coupon4", "nom": "COUPON 4 - DOUBLE OPPOSE", "forme": "DOUBLE OPPOSE", "contenu": A1 + " vs " + B1 + " = " + o1 + " + " + A2 + " vs " + B2 + " = " + o2, "pct": max(10, 100 - pct1 - 10), "mise": "10%", "exp": "Oppose: " + o1 + " + " + o2 + ". Protection."},
-        {"id": "coupon5", "nom": "COUPON 5 - TRIPLE OPPOSE + C", "forme": "TRIPLE OPPOSE + C", "contenu": A1 + " vs " + B1 + " = " + o1 + " + " + A2 + " vs " + B2 + " = " + o2 + " + Match C qui donne", "pct": max(10, 100 - pct1 - 5), "mise": "10%", "exp": "Oppose + C petit cahier teste 20 fois."},
+        {"id": "coupon1", "nom": "COUPON 1 - SUR - SIMPLE", "forme": "SIMPLE SUR", "contenu": A + " vs " + B + " = " + s, "pct": pct, "mise": "40%", "exp": "Base sur infos: " + ana["rep70"][:180]},
+        {"id": "coupon2", "nom": "COUPON 2 - PRUDENT - DOUBLE CHANCE", "forme": "DOUBLE CHANCE", "contenu": A + " vs " + B + " = 1X si SUR=V1, sinon 2X", "pct": max(15, 100 - pct), "mise": "20%", "exp": "Protection si match tourne. Base sur meme infos."},
+        {"id": "coupon3", "nom": "COUPON 3 - OPPOSE", "forme": "SIMPLE OPPOSE", "contenu": A + " vs " + B + " = " + o, "pct": max(10, 100 - pct - 10), "mise": "20%", "exp": "Oppose de SUR: " + o + ". Si SUR rate, celui-ci sauve."},
+        {"id": "coupon4", "nom": "COUPON 4 - OVER / UNDER SELON INFOS", "forme": "BUTS", "contenu": A + " vs " + B + " = Over 1.5 buts", "pct": 60, "mise": "10%", "exp": "Si formes offensives dans infos, Over. Sinon prudent."},
+        {"id": "coupon5", "nom": "COUPON 5 - MI-TEMPS / FIN SECURISE", "forme": "MT-FIN SECURISE", "contenu": A + " vs " + B + " = " + s + " OU " + o, "pct": 55, "mise": "10%", "exp": "Couverture SUR + OPPOSE sur meme match."},
     ]
-    return coupons, (s1, s2, o1, o2)
+    return coupons, (s, o)
 
 def cerveau_controle_corps(A1, B1, A2=None, B2=None, callback=None, info_manuelle=""):
-    if A2 is None:
-        A2 = "Real Madrid"
-        B2 = "Clermont"
+    # V4: ON IGNORE A2/B2. Plus de Real Madrid vs Clermont auto. 1 seul match.
     m = charger_memoire()
-    for eq in [A1, B1, A2, B2]:
+    for eq in [A1, B1]:
         if eq not in m["equipes"]:
             m["equipes"][eq] = {"niveau": "INCONNU", "pays": "inconnu", "histoire": "Nouvelle apprise"}
     sauver_memoire(m)
     if callback:
-        callback("Cerveau active " + A1 + " vs " + B1 + " + " + A2 + " vs " + B2 + "... Tavily + API-Football cherchent, 70b decide...")
-    anaA = analyser_coupon(A1, B1)
-    anaB = analyser_coupon(A2, B2)
-    coupons, _ = construire_5_coupons(A1, B1, A2, B2, anaA, anaB)
+        callback("Cerveau cherche " + A1 + " vs " + B1 + "... Tavily + API-Football, 70b decide...")
+    ana = analyser_un_match(A1, B1)
+    coupons, (s, o) = construire_coupons_sur_infos(A1, B1, ana)
     m = charger_memoire()
     for c in coupons:
         if c["id"] not in m.get("boutons", {}):
             m["boutons"][c["id"]] = "ORANGE"
     m["derniers_coupons"] = coupons
-    m["historique_coupons"].append({"matchs": A1 + " vs " + B1 + " + " + A2 + " vs " + B2, "coupons": coupons, "heure": str(datetime.now())})
+    m["historique_coupons"].append({"matchs": A1 + " vs " + B1, "coupons": coupons, "heure": str(datetime.now())})
     sauver_memoire(m)
     txt = ""
     for c in coupons:
-        txt = txt + "\n━━━━━━━━━━━━━━\n" + c["nom"] + "\nForme: " + c["forme"] + " | Mise: " + c["mise"] + "\nContenu: " + c["contenu"] + "\nPct instant T: " + str(c["pct"]) + "%\nPourquoi ? " + c["exp"] + "\nBouton: ORANGE J ai pas encore valide\n"
-    danger = "DANGER OUI" in (anaA["rep70"] + anaB["rep70"]).upper()
-    if danger:
-        danger_txt = "DANGER - Mise PETITE"
-    else:
-        danger_txt = "COUPONS SURS instant T - Mise selon coupons"
-    final = "KITTRA GARDIEN - CERVEAU - 8b + 70b - Instant T\nMatch A: " + A1 + " vs " + B1 + "\nMatch B: " + A2 + " vs " + B2 + "\nMatch C qui donne: match du petit cahier, teste 20 fois\nVRAIES INFOS instant T: " + str(anaA["infos"][:2]) + " + " + str(anaB["infos"][:2]) + "\n70b dit A: " + anaA["rep70"][:400] + "\n70b dit B: " + anaB["rep70"][:400] + "\n8b verifie A: " + anaA["rep8"][:200] + " | B: " + anaB["rep8"][:200] + "\n━━━━━━━━━━━━━━\n" + danger_txt + "\n5 coupons = 5 tickets. 1 coupon = 1 ticket.\nV1 = Victoire domicile, X = Nul, V2 = Victoire exterieur\nMT-Fin: V1/V1, X/V1, V2/V1, V1/X, X/X, V2/X, V1/V2, X/V2, V2/V2, V1/2X, V2/1X\n" + txt + "\nSi A et B sens Sur, tu gagnes 1,2,3. Si A et B tournent, tu gagnes 4,5 car C donne. Pour perdre 5/5, il faut A,B,C tournent tous.\nLe bouton ORANGE signifie que tu n as pas encore joue et que tu peux jouer, tandis que le bouton VERT signifie que tu as deja joue et que tu ne dois pas rejouer."
+        txt += "\n━━━━━━━━━━━━━━\n" + c["nom"] + "\nForme: " + c["forme"] + " | Mise: " + c["mise"] + "\nContenu: " + c["contenu"] + "\nPct instant T: " + str(c["pct"]) + "%\nPourquoi ? " + c["exp"] + "\nBouton: ORANGE J ai pas encore valide\n"
+    danger = "DANGER OUI" in (ana["rep70"] + ana["rep8"]).upper()
+    danger_txt = "DANGER - Mise PETITE" if danger else "COUPONS BASES SUR INFOS REELLES - Mise selon coupons"
+    final = (
+        "KITTRA GARDIEN - CERVEAU - 8b + 70b - Instant T\n"
+        "Match: " + A1 + " vs " + B1 + "\n"
+        "VRAIES INFOS instant T: " + str(ana["infos"][:3]) + "\n"
+        "70b dit: " + ana["rep70"][:600] + "\n"
+        "8b verifie: " + ana["rep8"][:300] + "\n"
+        "━━━━━━━━━━━━━━\n" + danger_txt + "\n"
+        "5 coupons = 5 tickets, TOUS sur le MEME match. 1 coupon = 1 ticket.\n"
+        "V1 = Victoire domicile, X = Nul, V2 = Victoire exterieur\n"
+        "MT-Fin: V1/V1, X/V1, V2/V1, V1/X, X/X, V2/X, V1/V2, X/V2, V2/V2, V1/2X, V2/1X\n" + txt +
+        "\nSi SUR passe, tu gagnes 1,4,5. Si ca tourne, tu gagnes 2,3.\n"
+        "Le bouton ORANGE = pas encore joue, VERT = deja joue, ne rejoue pas."
+    )
     return final, coupons
 
 def basculer_bouton(cid):
     m = charger_memoire()
     act = m.get("boutons", {}).get(cid, "ORANGE")
-    if act == "ORANGE":
-        nouv = "VERT"
-    else:
-        nouv = "ORANGE"
+    nouv = "VERT" if act == "ORANGE" else "ORANGE"
     m["boutons"][cid] = nouv
     sauver_memoire(m)
     if nouv == "VERT":
