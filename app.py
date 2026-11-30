@@ -1,7 +1,8 @@
 # app.py - KITTRA GARDIEN - Garde la porte PORT 10000
-# Rôle : Flask seul. Il lance main.py en fond avec threading.Thread. Il ne fait que ça.
+# Role: Flask seul + lance le bot Telegram en fond. 1 seul chef.
 import os, threading, time
 from flask import Flask
+
 app = Flask(__name__)
 
 @app.route("/")
@@ -12,21 +13,21 @@ def home():
 def health():
     return "OK"
 
-def lancer_main():
+def lancer_bot_en_fond():
     time.sleep(2)
     try:
         import main
         if hasattr(main, "lancer_bot"):
             main.lancer_bot()
-        elif hasattr(main, "main"):
-            main.main()
+        else:
+            print("app.py: main.py n a pas lancer_bot, bot non lance")
     except Exception as e:
-        print(f"app.py main erreur: {e}")
+        print("app.py main erreur: " + str(e))
 
-# Lance une seule fois même si Render recharge
 if not getattr(app, "_thread_lance", False):
     app._thread_lance = True
-    threading.Thread(target=lancer_main, daemon=True).start()
+    t = threading.Thread(target=lancer_bot_en_fond, daemon=True)
+    t.start()
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "10000"))
