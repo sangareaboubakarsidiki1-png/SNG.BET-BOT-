@@ -1,34 +1,26 @@
-# app.py - KITTRA GARDIEN - Garde la porte PORT 10000
-# Role: Flask seul + lance le bot Telegram en fond. 1 seul chef.
-import os, threading, time
-from flask import Flask
+# app.py - Web service pour Render - garde le bot en vie
+import os, threading
+from flask import Flask, jsonify
+from main import main as run_bot
 
 app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return "KITTRA GARDIEN en ligne - sng-bet-bot - @sng_bet_bot"
+    return jsonify({"ok": True, "bot": "SNG.BET-BOT", "status": "live"})
 
 @app.route("/health")
 def health():
-    return "OK"
+    return jsonify({"ok": True})
 
-def lancer_bot_en_fond():
-    time.sleep(2)
+def lancer_bot():
     try:
-        import main
-        if hasattr(main, "lancer_bot"):
-            main.lancer_bot()
-        else:
-            print("app.py: main.py n a pas lancer_bot, bot non lance")
+        run_bot()
     except Exception as e:
-        print("app.py main erreur: " + str(e))
-
-if not getattr(app, "_thread_lance", False):
-    app._thread_lance = True
-    t = threading.Thread(target=lancer_bot_en_fond, daemon=True)
-    t.start()
+        print("BOT erreur:", e)
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", "10000"))
+    t = threading.Thread(target=lancer_bot, daemon=True)
+    t.start()
+    port = int(os.getenv("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
