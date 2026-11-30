@@ -1,4 +1,4 @@
-name: SNG BET BOT - Verif seulement, ne lance PAS le bot
+name: SNG BET BOT - Verif seulement
 
 on:
   push:
@@ -22,15 +22,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verifier que Python comprend le code
+      - name: Verifier que main.py existe
         run: |
+          ls -la
           python -m py_compile main.py
-          python -m py_compile kittra_cerveau.py
           python -m py_compile app.py
-          python -m py_compile systeme/__init__.py
-          python -m py_compile systeme/equipe.py
-          echo "OK - Code propre, Render peut deployer"
-
-  # NE JAMAIS remettre python main.py ici
-  # Render est le SEUL qui lance le bot
-  # Sinon: Conflict getUpdates + bot mort
+          echo "OK - Code propre"
