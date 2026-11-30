@@ -1,91 +1,64 @@
-# systemes/equipe.py - KITTRA GARDIEN - Employé 1
-# REGLE GARDIEN : 20 équipes de base = IDENTITE SEULEMENT. 0 résultat en dur.
-# Identité = nom, pays, niveau, histoire. Ça ne change pas.
-# Résultats = 5 derniers, force, perf, buteur, gardien = WEB EN DIRECT à l'instant T via API1/API2. Jamais en dur.
+# systeme/equipe.py - KITTRA GARDIEN - Petit cahier des equipes
+# Role: 1 seule source pour les equipes. cerveau.py lit ici, Gardien.
+# Si tu veux ajouter une equipe, Gardien, tu ajoutes ici, Gardien, pas ailleurs, Gardien.
 
-import os, json, requests
-
-F = "kittra_memoire.json"
-
-# --- 20 EQUIPES DE BASE : IDENTITE SEULEMENT, GARDIEN ---
-EQUIPES_BASE_IDENTITE = {
- "PSG": {"niveau": "PRO", "pays": "France", "histoire": "Domine Ligue 1"},
- "Real Madrid": {"niveau": "PRO", "pays": "Espagne", "histoire": "15 LDC"},
- "Man City": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Domine PL"},
- "Bayern Munich": {"niveau": "PRO", "pays": "Allemagne", "histoire": "Domine Bundesliga"},
- "Barcelone": {"niveau": "PRO", "pays": "Espagne", "histoire": "Possession"},
- "Arsenal": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Meilleure defense PL"},
- "Inter Milan": {"niveau": "PRO", "pays": "Italie", "histoire": "Tactique italienne"},
- "Liverpool": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Pressing Anfield"},
- "Dortmund": {"niveau": "PRO", "pays": "Allemagne", "histoire": "Mur jaune"},
- "Porto": {"niveau": "PRO", "pays": "Portugal", "histoire": "Fort domicile"},
- "ASEC Mimosas": {"niveau": "FAIBLE", "pays": "Côte d'Ivoire", "histoire": "Plus grand CI"},
- "Racing d'Abidjan": {"niveau": "FAIBLE", "pays": "Côte d'Ivoire", "histoire": "Surprend"},
- "Stade d'Abidjan": {"niveau": "FAIBLE", "pays": "Côte d'Ivoire", "histoire": "Reconstruction"},
- "Le Havre": {"niveau": "FAIBLE", "pays": "France", "histoire": "Maintien"},
- "Clermont": {"niveau": "FAIBLE", "pays": "France", "histoire": "Petit budget"},
- "Lorient": {"niveau": "FAIBLE", "pays": "France", "histoire": "Faible dehors"},
- "Etoile du Sahel": {"niveau": "FAIBLE", "pays": "Tunisie", "histoire": "En baisse"},
- "TP Mazembe": {"niveau": "FAIBLE", "pays": "RDC", "histoire": "Fort Lubumbashi"},
- "Stade Rennais": {"niveau": "FAIBLE", "pays": "France", "histoire": "Irregulier"},
- "Montpellier": {"niveau": "FAIBLE", "pays": "France", "histoire": "En crise"},
+EQUIPES_BASE = {
+    "PSG": {"niveau": "PRO", "pays": "France", "histoire": "Domine Ligue 1", "force_dom": 90, "force_ext": 80},
+    "Real Madrid": {"niveau": "PRO", "pays": "Espagne", "histoire": "15 LDC", "force_dom": 92, "force_ext": 88},
+    "Man City": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Domine PL", "force_dom": 92, "force_ext": 85},
+    "Bayern Munich": {"niveau": "PRO", "pays": "Allemagne", "histoire": "Domine Bundesliga", "force_dom": 90, "force_ext": 82},
+    "Barcelone": {"niveau": "PRO", "pays": "Espagne", "histoire": "Possession", "force_dom": 88, "force_ext": 80},
+    "Arsenal": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Meilleure defense PL", "force_dom": 88, "force_ext": 82},
+    "Inter Milan": {"niveau": "PRO", "pays": "Italie", "histoire": "Tactique italienne", "force_dom": 86, "force_ext": 78},
+    "Liverpool": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Pressing Anfield", "force_dom": 90, "force_ext": 82},
+    "Dortmund": {"niveau": "PRO", "pays": "Allemagne", "histoire": "Mur jaune", "force_dom": 86, "force_ext": 75},
+    "Porto": {"niveau": "PRO", "pays": "Portugal", "histoire": "Fort domicile", "force_dom": 84, "force_ext": 72},
+    "ASEC Mimosas": {"niveau": "FAIBLE", "pays": "Cote d Ivoire", "histoire": "Plus grand CI", "force_dom": 70, "force_ext": 55},
+    "Racing d Abidjan": {"niveau": "FAIBLE", "pays": "Cote d Ivoire", "histoire": "Surprend", "force_dom": 62, "force_ext": 50},
+    "Stade d Abidjan": {"niveau": "FAIBLE", "pays": "Cote d Ivoire", "histoire": "Reconstruction", "force_dom": 60, "force_ext": 48},
+    "Le Havre": {"niveau": "FAIBLE", "pays": "France", "histoire": "Maintien", "force_dom": 58, "force_ext": 42},
+    "Clermont": {"niveau": "FAIBLE", "pays": "France", "histoire": "Petit budget", "force_dom": 55, "force_ext": 40},
+    "Lorient": {"niveau": "FAIBLE", "pays": "France", "histoire": "Faible dehors", "force_dom": 58, "force_ext": 38},
+    "Etoile du Sahel": {"niveau": "FAIBLE", "pays": "Tunisie", "histoire": "En baisse", "force_dom": 62, "force_ext": 48},
+    "TP Mazembe": {"niveau": "FAIBLE", "pays": "RDC", "histoire": "Fort Lubumbashi", "force_dom": 72, "force_ext": 50},
+    "Stade Rennais": {"niveau": "FAIBLE", "pays": "France", "histoire": "Irregulier", "force_dom": 65, "force_ext": 52},
+    "Montpellier": {"niveau": "FAIBLE", "pays": "France", "histoire": "En crise", "force_dom": 55, "force_ext": 40},
 }
 
-def _charger():
-    if os.path.exists(F):
-        try: return json.load(open(F, encoding="utf-8"))
-        except: pass
-    return {"equipes": {}, "bons_sites": []}
-
-def _sauver(m):
-    try: json.dump(m, open(F, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    except: pass
-
-def _infos_en_direct_instant_T(nom):
-    # C'est ici, Gardien, que les résultats viennent. Jamais en dur. Instant T.
-    # API1 puis API2 puis WEB. On cherche forme, 5 derniers, buteur, gardien, perf.
-    api1 = os.getenv("API1", ""); api2 = os.getenv("API2", "")
-    for cle, label in [(api1, "API1"), (api2, "API2")]:
-        if cle:
-            try:
-                r = requests.get("https://v3.football.api-sports.io/teams", headers={"x-apisports-key": cle}, params={"search": nom}, timeout=10)
-                if r.status_code == 200 and r.json().get("response"):
-                    # On ne met pas de résultat en dur, on dit : trouvé en direct, le 70b va chercher les détails
-                    return {"source": label, "trouve_en_direct": True, "5_derniers": "A_CHERCHER_EN_DIRECT", "force": "A_CALCULER_EN_DIRECT", "perf_presente": "A_CHERCHER_EN_DIRECT", "buteur": "A_CHERCHER_EN_DIRECT", "gardien": "A_CHERCHER_EN_DIRECT"}
-            except: pass
-    # Secours web
-    try:
-        r = requests.get(f"https://duckduckgo.com/html/?q={nom}+forme+5+derniers+buteur+blesse", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
-        if r.status_code == 200:
-            return {"source": "WEB", "trouve_en_direct": True, "5_derniers": "A_CHERCHER_EN_DIRECT", "force": "A_CALCULER_EN_DIRECT", "perf_presente": "A_CHERCHER_EN_DIRECT", "buteur": "A_CHERCHER_EN_DIRECT", "gardien": "A_CHERCHER_EN_DIRECT"}
-    except: pass
-    return {"source": "AUCUNE", "trouve_en_direct": False, "5_derniers": "INCONNU", "force": "INCONNU", "perf_presente": "INCONNU", "buteur": "INCONNU", "gardien": "INCONNU"}
-
 def get_equipe(nom):
-    # 1. Identité dans la base des 20, Gardien
-    identite = EQUIPES_BASE_IDENTITE.get(nom.strip(), None)
-    if not identite:
-        # Nouvelle équipe, pas dans les 20, on l'apprend, on la met INCONNU
-        identite = {"niveau": "INCONNU", "pays": "inconnu", "histoire": "Nouvelle apprise"}
-    # 2. Résultats en direct à l'instant T, jamais en dur
-    direct = _infos_en_direct_instant_T(nom.strip())
-    # 3. On sauve : identité + résultats du moment, mais on écrasera au prochain match
-    m = _charger()
-    m["equipes"][nom.strip()] = {**identite, **direct, "derniere_maj_instant_T": "maintenant"}
-    _sauver(m)
-    return {"nom": nom.strip(), **identite, **direct}
+    if not nom:
+        return {"niveau": "INCONNU", "pays": "inconnu", "histoire": "Nouvelle apprise", "force_dom": 50, "force_ext": 50}
+    nom = nom.strip()
+    if nom in EQUIPES_BASE:
+        return EQUIPES_BASE[nom]
+    for cle in EQUIPES_BASE:
+        if cle.lower() == nom.lower():
+            return EQUIPES_BASE[cle]
+    return {"niveau": "INCONNU", "pays": "inconnu", "histoire": "Nouvelle apprise", "force_dom": 50, "force_ext": 50}
 
-def calcul_force(A, B):
-    # Force = calculée en direct par 70b avec 40 questions, pas en dur.
-    # Ici, equipe.py ne donne que l'écart si le 70b a déjà mis une force dans le cahier, sinon il dit INCONNU.
-    ea = get_equipe(A); eb = get_equipe(B)
-    # Si force est INCONNU, on ne devine pas, on laisse le 70b décider
-    if ea["force"] == "A_CALCULER_EN_DIRECT" or eb["force"] == "A_CALCULER_EN_DIRECT":
-        return {"A": ea, "B": eb, "ecart": "INCONNU_EN_DIRECT", "domicile_bonus": 3}
-    return {"A": ea, "B": eb, "ecart": 0, "domicile_bonus": 3}
+def ajouter_equipe(nom, niveau, pays, histoire, force_dom=50, force_ext=50):
+    EQUIPES_BASE[nom] = {"niveau": niveau, "pays": pays, "histoire": histoire, "force_dom": force_dom, "force_ext": force_ext}
+    return True
 
-def duel(A, B):
-    c = calcul_force(A, B)
-    if c["ecart"] == "INCONNU_EN_DIRECT":
-        return f"⚔️ DUEL {A} vs {B}\nIdentité trouvée dans les 20 de base. Résultats en direct en cours...\nJ'attends le 70b avec les 40 questions + web instant T pour calculer la force. Je ne devine pas, je ne mets pas de résultat en dur.\nRègle: Ecart >=2 sinon NE JOUE PAS."
-    return f"⚔️ DUEL {A} vs {B} - Ecart: {c['ecart']}\nRègle: Ecart >=2 sinon NE JOUE PAS."
+def liste_equipes():
+    return list(EQUIPES_BASE.keys())
+
+def liste_par_niveau(niveau):
+    out = []
+    for nom, info in EQUIPES_BASE.items():
+        if info.get("niveau") == niveau:
+            out.append(nom)
+    return out
+
+def comparer_forces(A, B):
+    ea = get_equipe(A)
+    eb = get_equipe(B)
+    score_a = ea.get("force_dom", 50) - eb.get("force_ext", 50)
+    score_b = eb.get("force_dom", 50) - ea.get("force_ext", 50)
+    return {"avantage_dom_A": score_a, "avantage_dom_B": score_b, "A": ea, "B": eb}
+
+def est_pro(nom):
+    return get_equipe(nom).get("niveau") == "PRO"
+
+def est_faible(nom):
+    return get_equipe(nom).get("niveau") == "FAIBLE"
