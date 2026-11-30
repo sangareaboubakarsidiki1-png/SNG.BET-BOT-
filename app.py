@@ -1,7 +1,7 @@
-# app.py - Web service pour Render - garde le bot en vie
+# app.py - Web service pour Render - VERSION CORRIGEE
+# Flask en petit thread, Bot en grand. Sinon Telegram plante.
 import os, threading
 from flask import Flask, jsonify
-from main import main as run_bot
 
 app = Flask(__name__)
 
@@ -13,14 +13,16 @@ def home():
 def health():
     return jsonify({"ok": True})
 
-def lancer_bot():
-    try:
-        run_bot()
-    except Exception as e:
-        print("BOT erreur:", e)
+def lancer_flask():
+    port = int(os.getenv("PORT", 10000))
+    # Flask en petit thread, juste pour garder Render vivant
+    app.run(host="0.0.0.0", port=port, use_reloader=False)
 
 if __name__ == "__main__":
-    t = threading.Thread(target=lancer_bot, daemon=True)
+    # 1. Flask d'abord, en arriere
+    t = threading.Thread(target=lancer_flask, daemon=True)
     t.start()
-    port = int(os.getenv("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+    print("Flask lance pour Render...")
+    # 2. Bot apres, en principal - LUI il doit etre en principal
+    from main import main as run_bot
+    run_bot()
