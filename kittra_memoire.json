@@ -1,1 +1,22 @@
-
+{
+  "version": "V8.1 autonome",
+  "regle": "Le bot ecrit chaque prediction AVANT le match, et le vrai resultat APRES le match. Il ne croit plus les bookmakers, il croit ses propres resultats passes.",
+  "predictions": [],
+  "stats": {
+    "total_matchs_verifies": 0,
+    "v1_juste": 0,
+    "n_juste": 0,
+    "v2_juste": 0,
+    "forme_juste": 0,
+    "buteur_juste": 0,
+    "absents_juste": 0,
+    "erreurs_club": [],
+    "poids_actuels": {
+      "domicile": 7,
+      "forme_par_victoire": 4,
+      "h2h": 4,
+      "buteur": 5,
+      "fatigue": 6
+    }
+  }
+}
