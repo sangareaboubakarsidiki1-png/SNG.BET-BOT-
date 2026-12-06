@@ -1,4 +1,5 @@
-# kittra_llm.py - SNG V8.1 Autonome - 8b + Tavily + Calcul STRICT + Saison en cours + 8 questions + FORME = RESULTATS + 2 SOURCES + APPRENTISSAGE
+# kittra_llm.py - SNG V8.2 - 8b + Tavily + Calcul STRICT + Saison en cours + 8 questions + FORME = RESULTATS + 2 SOURCES + AUTONOME + FIX equipes
+# FIX V8.2 : return doit contenir "equipes": [A, B], sinon main.py plante avec Erreur: 'equipes'
 import os, re, requests
 from datetime import datetime, timezone
 
@@ -35,7 +36,7 @@ def _tavily_search(query, time_range="month"):
     key = os.getenv("TAVILY_API_KEY", "").strip()
     if not key:
         return ""
-    print(f"TAVILY V8.1: {query} | saison {SAISON_EN_COURS}", flush=True)
+    print(f"TAVILY V8.2: {query} | saison {SAISON_EN_COURS}", flush=True)
     try:
         r = requests.post("https://api.tavily.com/search", json={"api_key": key, "query": query, "max_results": 5, "search_depth": "advanced", "include_answer": True, "time_range": time_range}, timeout=20)
         d = r.json()
@@ -44,11 +45,10 @@ def _tavily_search(query, time_range="month"):
             texte += x.get("content", "")[:700] + " "
         return texte[:5000]
     except Exception as e:
-        print(f"TAVILY V8.1 erreur: {e}", flush=True)
+        print(f"TAVILY V8.2 erreur: {e}", flush=True)
         return ""
 
 def calculer_pourcentages_qualite(forme_a_victoires, forme_b_victoires, buts_a_marq, buts_a_enc, buts_b_marq, buts_b_enc, h2h_a_gagne, buteur_a_joue, buteur_b_joue, fatigue_a, fatigue_b):
-    # V8.1 : Il utilise les poids qu'il a appris tout seul, pas des poids fixes
     poids_domicile = 7
     try:
         if APPRENTISSAGE_OK:
@@ -110,7 +110,6 @@ def analyser_un_match(A, B, infos, source):
         infos_txt = str(infos)[:4000]
 
     maintenant_str = datetime.now(timezone.utc).strftime("%d %B %Y, %H:%M UTC")
-    # V8.1 : Il relit ses erreurs passees avant de predire
     erreurs_passees = ""
     try:
         if APPRENTISSAGE_OK:
@@ -141,9 +140,9 @@ BLOC H2H : {bloc_h2h}
 ERREURS PASSEES A NE PLUS REFAIRE : {erreurs_passees}
 8 QUESTIONS : {QUESTIONS_8}
 
-REGLES V8.1 AUTONOME - BIEN CORRIGE + ANTI-PIEGE BOOKMAKER :
+REGLES V8.2 - BIEN CORRIGE + ANTI-PIEGE BOOKMAKER :
 1) HISTOIRE = CONNAISSANCE : Tu connais l'histoire, mais pour les COUPONS tu ne prends QUE saison {SAISON_EN_COURS}, periode {PERIODE_COUPONS}.
-2) 2 SOURCES D'ACCORD, SINON "-" : C'est la regle anti-piege. Si API (Source 1) et TAVILY (Source 2) disent la meme chose, ex : les 2 disent "Mbappe joue", tu GARDES. Si API dit "Mbappe joue" et TAVILY dit "Mbappe blesse", tu mets "-" , tu ne choisis pas au hasard, tu ne paries pas sur une rumeur. Mieux vaut "-" que parier avec une fausse info de bookmaker.
+2) 2 SOURCES D'ACCORD, SINON "-" : Si API (Source 1) et TAVILY (Source 2) disent la meme chose, ex : les 2 disent "Mbappe joue", tu GARDES. Si API dit "Mbappe joue" et TAVILY dit "Mbappe blesse", tu mets "-", tu ne choisis pas au hasard, tu ne paries pas sur une rumeur.
 3) COTES NE SONT PAS PROBABILITES : Tu ne calcules JAMAIS avec les cotes des bookmakers, elles ont une marge. C'est Python qui calcule avec la FORME, pas avec les cotes.
 4) FORME = RESULTATS, PAS FORMATION : FORME_A et FORME_B au format "4V-1D". JAMAIS "4-2-3-1", JAMAIS "4-3-3". Si tu mets une formation, c'est FAUX.
 5) 5 DERNIERS = 5 DERNIERS DE LA SAISON EN COURS, championnat en cours seulement. Si avant {DEBUT_SAISON}, tu JETTES.
@@ -193,15 +192,35 @@ FORME_A: ... | FORME_B: ... | BUTEUR_A: ... | BUTEUR_B: ... | BLESSES_A: ... | B
     else:
         mtfin_sur = "X/X"
 
-    # V8.1 : Il enregistre sa prediction pour apprendre apres le match
     try:
         if APPRENTISSAGE_OK:
-            # On extrait les buteurs pour la memoire
             b_a = "Gouiri" if "Gouiri" in rep_analyse else ("Mbappe" if "Mbapp" in rep_analyse else "-")
             b_b = "Wahi" if "Wahi" in rep_analyse else ("Raphinha" if "Raphinha" in rep_analyse else "-")
             enregistrer_prediction(A, B, maintenant_str[:11], v1_calc, n_calc, v2_calc, f"{vic_a}V", f"{vic_b}V", b_a, b_b, "-", "-")
     except:
         pass
 
-    rep_analyse_complet = rep_analyse + f"\nCALCUL STRICT V8.1: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur} | Saison {SAISON_EN_COURS} | FORME = RESULTATS, pas FORMATION | 2 SOURCES, sinon - | AUTONOME"
-    return {"rep70": rep_analyse_complet, "rep8": rep_verif, "pct_V1": v1_calc, "pct_N": n_calc, "pct_V2": v2_calc, "pct_strict": (v1_calc, n_calc, v2_calc), "mtfin_sur": mtfin_sur, "vic_a": vic_a, "vic_b": vic_b}
+    rep_analyse_complet = rep_analyse + f"\nCALCUL STRICT V8.2: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur} | Saison {SAISON_EN_COURS} | FORME = RESULTATS, pas FORMATION | 2 SOURCES, sinon - | AUTONOME"
+
+    # FIX V8.2 : Il faut TOUTES ces cles, sinon main.py dit Erreur: 'equipes'
+    return {
+        "rep70": rep_analyse_complet,
+        "rep8": rep_verif,
+        "pct_V1": v1_calc,
+        "pct_N": n_calc,
+        "pct_V2": v2_calc,
+        "pct_strict": (v1_calc, n_calc, v2_calc),
+        "mtfin_sur": mtfin_sur,
+        "vic_a": vic_a,
+        "vic_b": vic_b,
+        "equipes": [A, B],
+        "A": A,
+        "B": B,
+        "equipe_a": A,
+        "equipe_b": B,
+        "equipe_A": A,
+        "equipe_B": B,
+        "match": f"{A} vs {B}",
+        "forme_a": f"{vic_a}V",
+        "forme_b": f"{vic_b}V"
+                                                                }
