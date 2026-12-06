@@ -1,11 +1,16 @@
-# kittra_llm.py - SNG V7.6 - 8b + Tavily + Calcul STRICT + 1 Info Vraie > 10 Fausses + Coherence Buteur / Absent
-# Pour TOUS les duels : Foot, Basket, Asec, etc.
+# kittra_llm.py - SNG V7.8 - 8b + Tavily + Calcul STRICT + Saison en cours seulement pour les coupons
+# REGLE D'OR : Histoire = connaissance, Coupons = infos actuelles saison en cours seulement
 import os, re, requests
 from datetime import datetime, timezone
 
 PETIT = "meta-llama/llama-3.1-8b-instruct"
 
-QUESTIONS_30 = "A=INTERIEUR domicile. B=EXTERIEUR exterieur. Ne jamais inverser. 1) A 5 derniers scores ? 2) B 5 derniers scores ? 3) A MT/Fin 5 matchs ? 4) B MT/Fin 5 matchs ? 5) A combien fois menait MT ? 6) B combien fois menait MT ? 7) A buts marq/enc 5 matchs ? 8) B buts marq/enc 5 matchs ? 9) A clean sheet ? 10) B clean sheet ? 11) Dernier A score, buteur, MT/Fin ? 12) Avant-dernier A score, buteur, MT/Fin ? 13) Dernier B score, buteur, MT/Fin ? 14) Avant-dernier B score, buteur, MT/Fin ? 15) Buteurs A 2 derniers memes ? 16) Buteurs B 2 derniers memes ? 17) Defense A 2 derniers, solide ou craque ? 18) Defense B 2 derniers, solide ou craque ? 19) Defenseurs A fatigues ? 20) Defenseurs B fatigues ? 21) Buteur principal A joue ou blesse ? 22) Buteur principal B joue ou blesse ? 23) Defenseur principal A joue ou blesse ? 24) Defenseur principal B joue ou blesse ? 25) A manque defenseurs ? 26) B manque defenseurs ? 27) Date prochain match A vs B ? 28) A match dans 24h ? 29) B match dans 24h ? 30) A et B matchs semaine ? Fatigue ?"
+# Saison en cours : 2026-2027, a commence en Aout 2026. Aujourd'hui on est en Dec 2026.
+SAISON_EN_COURS = "2026-2027"
+DEBUT_SAISON = "Aout 2026"
+PERIODE_COUPONS = "Aout 2026 a Decembre 2026"
+
+QUESTIONS_30 = "A=INTERIEUR domicile. B=EXTERIEUR exterieur. Ne jamais inverser. 1) A 5 derniers scores saison en cours ? 2) B 5 derniers scores saison en cours ? 3) A MT/Fin 5 matchs saison en cours ? 4) B MT/Fin 5 matchs saison en cours ? 5) A combien fois menait MT saison en cours ? 6) B combien fois menait MT saison en cours ? 7) A buts marq/enc 5 matchs saison en cours ? 8) B buts marq/enc 5 matchs saison en cours ? 9) A clean sheet saison en cours ? 10) B clean sheet saison en cours ? 11) Dernier A score, buteur, MT/Fin saison en cours ? 12) Avant-dernier A score, buteur, MT/Fin saison en cours ? 13) Dernier B score, buteur, MT/Fin saison en cours ? 14) Avant-dernier B score, buteur, MT/Fin saison en cours ? 15) Buteurs A 2 derniers memes saison en cours ? 16) Buteurs B 2 derniers memes saison en cours ? 17) Defense A 2 derniers, solide ou craque saison en cours ? 18) Defense B 2 derniers, solide ou craque saison en cours ? 19) Defenseurs A fatigues saison en cours ? 20) Defenseurs B fatigues saison en cours ? 21) Buteur principal A joue ou blesse saison en cours ? 22) Buteur principal B joue ou blesse saison en cours ? 23) Defenseur principal A joue ou blesse saison en cours ? 24) Defenseur principal B joue ou blesse saison en cours ? 25) A manque defenseurs saison en cours ? 26) B manque defenseurs saison en cours ? 27) Date prochain match A vs B saison en cours ? 28) A match dans 24h ? 29) B match dans 24h ? 30) A et B matchs semaine saison en cours ? Fatigue ?"
 
 def get_config():
     k = os.getenv("BRAIN_API_KEY", "") or os.getenv("OPENROUTER_API_KEY", "")
@@ -23,25 +28,22 @@ def appeler_llama(prompt, model=PETIT):
     except Exception as e:
         return "Manquant - Erreur IA: " + str(e)
 
-# ---------- TAVILY V7.6 - Tout en WEEK ----------
-
-def _tavily_search(query, time_range="week"):
+def _tavily_search(query, time_range="month"):
+    # V7.8 : Pour la forme, on cherche en MONTH, parce que WEEK est trop court pour 5 matchs, mais on filtre par saison en cours dans le prompt
     key = os.getenv("TAVILY_API_KEY", "").strip()
     if not key:
         return ""
-    print(f"TAVILY V7.6: {query}", flush=True)
+    print(f"TAVILY V7.8: {query} | saison {SAISON_EN_COURS}", flush=True)
     try:
-        r = requests.post("https://api.tavily.com/search", json={"api_key": key, "query": query, "max_results": 4, "search_depth": "advanced", "include_answer": True, "time_range": time_range}, timeout=20)
+        r = requests.post("https://api.tavily.com/search", json={"api_key": key, "query": query, "max_results": 5, "search_depth": "advanced", "include_answer": True, "time_range": time_range}, timeout=20)
         d = r.json()
         texte = d.get("answer", "") + " "
-        for x in d.get("results", [])[:4]:
+        for x in d.get("results", [])[:5]:
             texte += x.get("content", "")[:700] + " "
-        return texte[:4000]
+        return texte[:5000]
     except Exception as e:
-        print(f"TAVILY V7.6 erreur: {e}", flush=True)
+        print(f"TAVILY V7.8 erreur: {e}", flush=True)
         return ""
-
-# ---------- CALCUL STRICT V7.6 - C'est Python qui calcule, jamais le 8b ----------
 
 def calculer_pourcentages_qualite(forme_a_victoires, forme_b_victoires, buts_a_marq, buts_a_enc, buts_b_marq, buts_b_enc, h2h_a_gagne, buteur_a_joue, buteur_b_joue, fatigue_a, fatigue_b):
     v1 = 33.0
@@ -90,7 +92,6 @@ def calculer_pourcentages_qualite(forme_a_victoires, forme_b_victoires, buts_a_m
     return v1, n, v2
 
 def analyser_un_match(A, B, infos, source):
-    # CORRIGE V7.6 : infos peut etre str (depuis kittra_api) ou list, on ne coupe plus en lettres
     if isinstance(infos, str):
         infos_txt = infos[:4000]
     elif isinstance(infos, list):
@@ -99,22 +100,19 @@ def analyser_un_match(A, B, infos, source):
         infos_txt = str(infos)[:4000]
 
     maintenant_str = datetime.now(timezone.utc).strftime("%d %B %Y, %H:%M UTC")
-
-    # ETAPE 1 : PLAN
-    prompt_plan = f"Tu es 8b PLANIFICATEUR. Duel {A} vs {B}. Aujourd'hui {maintenant_str}. Ecris ton plan en 6 lignes : 5 derniers A, 5 derniers B, prochain match date heure, live ou pas, buteur A club + joue/blesse, buteur B club + joue/blesse. Court."
+    prompt_plan = f"Tu es 8b PLANIFICATEUR. Duel {A} vs {B}. Aujourd'hui {maintenant_str}. Saison en cours {SAISON_EN_COURS}, debut {DEBUT_SAISON}. Ecris ton plan en 6 lignes : 5 derniers A saison en cours, 5 derniers B saison en cours, prochain match date heure saison en cours, live ou pas, buteur A club + joue/blesse saison en cours, buteur B club + joue/blesse saison en cours. Court."
     plan = appeler_llama(prompt_plan, PETIT)
 
-    # ETAPE 2 : RECHERCHE SEPAREE - V7.6 Tout en WEEK, pour ne plus prendre les joueurs 2022
-    bloc_a_5 = _tavily_search(f"{A} 5 derniers resultats scores 2026", "week")
-    bloc_b_5 = _tavily_search(f"{B} 5 derniers resultats scores 2026", "week")
-    bloc_prochain = _tavily_search(f"{A} vs {B} prochain match date heure 2026", "week")
-    bloc_buteur_a = _tavily_search(f"{A} meilleur buteur effectif actuel 2026", "week")
-    bloc_buteur_b = _tavily_search(f"{B} meilleur buteur effectif actuel 2026", "week")
+    # V7.8 : On cherche les 5 derniers de la saison en cours, pas toute l'histoire
+    bloc_a_5 = _tavily_search(f"{A} 5 derniers resultats scores saison {SAISON_EN_COURS} Ligue 1", "month")
+    bloc_b_5 = _tavily_search(f"{B} 5 derniers resultats scores saison {SAISON_EN_COURS} Ligue 1", "month")
+    bloc_prochain = _tavily_search(f"{A} vs {B} prochain match date heure saison {SAISON_EN_COURS}", "week")
+    bloc_buteur_a = _tavily_search(f"{A} meilleur buteur effectif actuel saison {SAISON_EN_COURS}", "week")
+    bloc_buteur_b = _tavily_search(f"{B} meilleur buteur effectif actuel saison {SAISON_EN_COURS}", "week")
     bloc_live = _tavily_search(f"{A} vs {B} en direct live score", "day")
-    bloc_h2h = _tavily_search(f"{A} vs {B} derniers confrontations resultats", "week")
+    bloc_h2h = _tavily_search(f"{A} vs {B} derniers confrontations saison {SAISON_EN_COURS}", "month")
 
-    # ETAPE 3 : ANALYSE V7.6
-    prompt_analyse = f"""Tu es 8b FILTREUR. Analyse {A} vs {B}. Aujourd'hui {maintenant_str}.
+    prompt_analyse = f"""Tu es 8b FILTREUR. Analyse {A} vs {B}. Aujourd'hui {maintenant_str}. Saison en cours {SAISON_EN_COURS}.
 PLAN : {plan}
 API : {infos_txt}
 BLOC A SEUL : {bloc_a_5}
@@ -125,46 +123,27 @@ BLOC BUTEUR B : {bloc_buteur_b}
 BLOC LIVE : {bloc_live}
 BLOC FACE-A-FACE : {bloc_h2h}
 30 QUESTIONS : {QUESTIONS_30}
-REGLES V7.6 - 1 INFO VRAIE VAUT MIEUX QUE 10 FAUSSES :
-1) CALCUL STRICT : Tu ne donnes PAS de pourcentage, c'est le code Python qui calcule. Tu donnes juste les infos.
-2) 1 SOURCE VRAIE SUFFIT : Si 1 source dit "Gouiri - Marseille - 9 buts" et aucune autre ne dit le contraire, tu GARDES Gouiri. Tu mets "-" seulement si les sources se contredisent.
-3) CLUB STRICT : "Sinayoko - Paris FC" -> Pour {A} ou {B}, tu JETTES, tu mets "-". Jamais Sinayoko pour {A} ou {B} si club = Paris FC. C'est le seul filtre dur.
-4) JOUEUR ACTUEL 2026 : Si un joueur a quitte le club avant 2026 (ex: Sanchez a quitte Marseille, Payet a quitte Marseille, Atal a quitte Nice, Moffi a quitte Nice), tu JETTES, tu mets "-". Tu ne mets que l'effectif actuel 2026. Cette regle s'applique AUSSI aux ABSENTS, pas seulement aux buteurs.
-5) COHERENCE BUTEUR / ABSENT : Un joueur ne peut pas etre a la fois BUTEUR qui JOUE et ABSENT. Si BUTEUR_A = Gouiri - joue, alors BLESSES_A ne doit PAS contenir Gouiri. Si BUTEUR_B joue, alors BLESSES_B ne doit PAS contenir ce buteur. Tu enleves le buteur de la liste des absents.
-6) DATE STRICT : Prochain match doit etre APRES {maintenant_str} et contenir {A} ET {B}. Sinon DATE: Manquant.
-7) MANQUANT HONNETE : Si tu n'as AUCUNE info vraie, tu mets "-". Tu n'inventes JAMAIS 10 infos pour remplir. Mieux vaut 1 "-" que 1 mensonge.
-8) FORME : Tu dois donner la forme meme si tu n'as que 2-3 matchs. Ex : "2V-1D" c'est mieux que "-". Format forme : "4V-1D", pas "4V-0D-1D".
-9) SEPARE : Ne melange jamais BLOC A et BLOC B.
-Reponds FORMAT : FORME_A: ... | FORME_B: ... | BUTEUR_A: nom + club + joue/blesse | BUTEUR_B: ... | BLESSES_A: ... | BLESSES_B: ... | DEFENSE_A: ... | DEFENSE_B: ... | DATE: ... | HEURE: ... | STATUT_LIVE: ... | H2H: ... | DANGER OUI/NON | Resume 1 phrase.
+
+REGLES V7.8 - TA LOGIQUE, HISTOIRE vs COUPONS :
+1) HISTOIRE = CONNAISSANCE : Tu peux connaitre toute l'histoire. Ex : Marseille = Velodrome chaud, PSG = domine Ligue 1. Ca reste dans ta base, on ne l'efface pas. C'est pour connaitre l'equipe.
+2) COUPONS = INFOS ACTUELLES SEULEMENT : Pour faire les coupons qu'on va PARIER, tu ne prends QUE les infos de la saison en cours {SAISON_EN_COURS}, periode {PERIODE_COUPONS}. Tu ne paries pas avec des infos de 2022, 2023, 2024. Tu paries avec ce qui se passe MAINTENANT.
+3) 5 DERNIERS = 5 DERNIERS DE LA SAISON EN COURS : Les 5 derniers matchs de {A} et {B} doivent etre de {PERIODE_COUPONS}. Si un match est avant {DEBUT_SAISON}, tu le JETTES pour les coupons, meme si il est vrai dans l'histoire. Ex : Un match de Marseille en 2022, tu le jettes pour les coupons.
+4) BUTEURS = EFFECTIF ACTUEL SAISON EN COURS : Buteur {A} et {B} doivent etre dans l'effectif actuel {SAISON_EN_COURS}. Si un joueur a quitte le club avant {DEBUT_SAISON} (ex : Sanchez / Payet ont quitte Marseille avant 2026, Atal / Moffi ont quitte Nice avant 2026), tu le JETTES pour les coupons. Tu ne paries pas sur un joueur qui n'est plus la.
+5) ABSENTS = ABSENTS ACTUELS SAISON EN COURS : Meme regle pour les absents. Un absent doit etre absent MAINTENANT, en {PERIODE_COUPONS}, pas en 2022.
+6) CALCUL STRICT : Tu ne donnes PAS de pourcentage, c'est le code Python qui calcule avec tes infos actuelles.
+7) 1 INFO VRAIE ACTUELLE > 10 FAUSSES VIEILLES : Si 1 source dit "Gouiri - Marseille - saison {SAISON_EN_COURS}" et aucune autre ne dit le contraire, tu GARDES Gouiri. Si une source dit "Sanchez - Marseille" mais c'est avant {DEBUT_SAISON}, tu JETTES Sanchez, meme si c'est vrai dans l'histoire, parce que ce n'est pas actuel pour parier.
+8) COHERENCE : Si BUTEUR_A joue, ne mets pas le meme nom dans BLESSES_A.
+9) DATE STRICT : Prochain match doit etre APRES {maintenant_str} et contenir {A} ET {B} et etre en saison {SAISON_EN_COURS}. Sinon DATE: Manquant.
+10) MANQUANT HONNETE : Si tu n'as AUCUNE info actuelle en {PERIODE_COUPONS}, mets "-". Mieux vaut "-" que parier avec une vieille info de 2022.
+11) FORME : Donne la forme saison en cours meme si tu n'as que 2-3 matchs. Format : "4V-1D".
+12) SEPARE : Ne melange jamais BLOC A et BLOC B.
+
+Reponds FORMAT : FORME_A: ... saison en cours | FORME_B: ... saison en cours | BUTEUR_A: nom + club + joue/blesse saison en cours | BUTEUR_B: ... | BLESSES_A: ... saison en cours | BLESSES_B: ... saison en cours | DEFENSE_A: ... saison en cours | DEFENSE_B: ... saison en cours | DATE: ... | HEURE: ... | STATUT_LIVE: ... | H2H: ... saison en cours | DANGER OUI/NON | Resume 1 phrase : Je parie avec les infos de la saison {SAISON_EN_COURS}.
 """
     rep_analyse = appeler_llama(prompt_analyse, PETIT)
-
-    # ETAPE 4 : VERIFICATION V7.6 - Coherence + Effectif 2026 pour absents aussi
-    prompt_verif = f"Verifie {A} vs {B}: {rep_analyse}. REGLE COHERENCE V7.6 : Si BUTEUR_A = Gouiri joue, alors BLESSES_A ne doit PAS contenir Gouiri, tu l'enleves. Si BUTEUR_B joue, tu l'enleves de BLESSES_B. Un joueur ne peut pas jouer ET etre absent. REGLE EFFECTIF 2026 POUR ABSENTS AUSSI : Si BLESSES_A ou BLESSES_B contient Sanchez / Payet / Atal / Moffi / Claude-Maurice qui ont quitte le club avant 2026, tu JETTES, tu mets '-'. Si meme buteur pour les 2, corrige. Si Sinayoko pour {A} ou {B}, mets '-'. Si date avant {maintenant_str}, mets Manquant. Donne FORME_A/B, BUTEUR_A/B, BLESSES_A/B, DATE, HEURE, STATUT_LIVE, H2H. Court."
+    prompt_verif = f"Verifie {A} vs {B}: {rep_analyse}. Verifie que chaque info est de la saison {SAISON_EN_COURS} periode {PERIODE_COUPONS}. Si une info est avant {DEBUT_SAISON}, mets '-'. Si BUTEUR_A joue, enleve-le de BLESSES_A. Si date avant {maintenant_str}, mets Manquant. Donne FORME_A/B saison en cours, BUTEUR_A/B saison en cours, BLESSES_A/B saison en cours, DATE, HEURE, STATUT_LIVE, H2H. Court."
     rep_verif = appeler_llama(prompt_verif, PETIT)
 
-    # V7.6 : Correction automatique en Python, au cas ou le 8b oublie encore
-    # Si le buteur est dans les absents, on l'enleve en Python, on ne laisse pas le 8b se contredire
-    try:
-        m_buteur_a = re.search(r"BUTEUR_A\s*:\s*([A-Za-zÀ-ÿ\- ]+)", rep_analyse)
-        m_buteur_b = re.search(r"BUTEUR_B\s*:\s*([A-Za-zÀ-ÿ\- ]+)", rep_analyse)
-        if m_buteur_a:
-            nom_a = m_buteur_a.group(1).strip().split("(")[0].strip().split("-")[0].strip()
-            # Si le nom du buteur A apparait dans BLESSES_A, on le retire
-            if nom_a and len(nom_a) > 3:
-                rep_analyse = re.sub(r"BLESSES_A\s*:\s*([^\|]+)", lambda m: "BLESSES_A: " + ", ".join([x for x in m.group(1).split(",") if nom_a.lower() not in x.lower()]) if nom_a.lower() in m.group(1).lower() else m.group(0), rep_analyse, flags=re.IGNORECASE)
-        if m_buteur_b:
-            nom_b = m_buteur_b.group(1).strip().split("(")[0].strip().split("-")[0].strip()
-            if nom_b and len(nom_b) > 3:
-                rep_analyse = re.sub(r"BLESSES_B\s*:\s*([^\|]+)", lambda m: "BLESSES_B: " + ", ".join([x for x in m.group(1).split(",") if nom_b.lower() not in x.lower()]) if nom_b.lower() in m.group(1).lower() else m.group(0), rep_analyse, flags=re.IGNORECASE)
-        # V7.6 : Si absents contiennent des vieux joueurs, on les enleve en Python aussi
-        for vieux in ["Atal", "Moffi", "Claude-Maurice", "Sanchez", "Payet"]:
-            rep_analyse = re.sub(r"BLESSES_A\s*:\s*([^\|]+)", lambda m: "BLESSES_A: " + ", ".join([x for x in m.group(1).split(",") if vieux.lower() not in x.lower()]) if vieux.lower() in m.group(1).lower() else m.group(0), rep_analyse, flags=re.IGNORECASE)
-            rep_analyse = re.sub(r"BLESSES_B\s*:\s*([^\|]+)", lambda m: "BLESSES_B: " + ", ".join([x for x in m.group(1).split(",") if vieux.lower() not in x.lower()]) if vieux.lower() in m.group(1).lower() else m.group(0), rep_analyse, flags=re.IGNORECASE)
-    except Exception:
-        pass
-
-    # ETAPE 5 : CALCUL STRICT PYTHON
     try:
         m_a = re.search(r"FORME_A.*?(\d+)\s*V", rep_analyse)
         m_b = re.search(r"FORME_B.*?(\d+)\s*V", rep_analyse)
@@ -184,6 +163,5 @@ Reponds FORMAT : FORME_A: ... | FORME_B: ... | BUTEUR_A: nom + club + joue/bless
     else:
         mtfin_sur = "X/X"
 
-    rep_analyse_complet = rep_analyse + f"\nCALCUL STRICT V7.6: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur}"
-
+    rep_analyse_complet = rep_analyse + f"\nCALCUL STRICT V7.8: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur} | Saison {SAISON_EN_COURS} | Periode coupons {PERIODE_COUPONS}"
     return {"rep70": rep_analyse_complet, "rep8": rep_verif, "pct_V1": v1_calc, "pct_N": n_calc, "pct_V2": v2_calc, "pct_strict": (v1_calc, n_calc, v2_calc), "mtfin_sur": mtfin_sur, "vic_a": vic_a, "vic_b": vic_b}
