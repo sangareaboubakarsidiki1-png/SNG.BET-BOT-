@@ -1,4 +1,4 @@
-# main.py - SNG.BET-BOT V6.2 - Sans equipe en dur - Flask + Polling + Toggle
+# main.py - SNG.BET-BOT V6.4 - Flask + Polling + Toggle
 import os, re, json, time, logging, threading, asyncio, urllib.request
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -14,15 +14,12 @@ DUEL_EN_COURS = set(); ETAT_COCHE = {}; COUPONS_PAR_MSG = {}
 def check_cles():
     for k in ["TELEGRAM_TOKEN", "API_FOOTBALL_KEY", "TAVILY_API_KEY", "BRAIN_API_KEY"]:
         v = os.getenv(k, "").strip()
-        if v:
-            logger.info(f"{k} : OK {v[:4]}***{v[-3:]}")
-        else:
-            logger.info(f"{k} : MANQUANT")
+        logger.info(f"{k} : OK {v[:4]}***{v[-3:]}" if v else f"{k} : MANQUANT")
 
 def load_offset():
     if os.path.exists(OFFSET_FILE):
         try: return int(json.load(open(OFFSET_FILE)).get("offset", 0))
-        except: return 0
+        except Exception: return 0
     return 0
 
 def save_offset(o):
@@ -46,7 +43,7 @@ def auto_ping():
     if not url: return
     while True:
         try: time.sleep(240); urllib.request.urlopen(url + "/health", timeout=10)
-        except: pass
+        except Exception: pass
 
 def clavier_coupons(user_id, coupons):
     if user_id not in ETAT_COCHE: ETAT_COCHE[user_id] = {}
@@ -72,7 +69,7 @@ async def duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     parts = re.split(r"\s+vs\s+", texte, flags=re.IGNORECASE)
     if len(parts) != 2:
         await update.message.reply_text("Ecris: /duel Equipe A vs Equipe B"); return
-    A = parts[0].strip().title(); B = parts[1].strip().title()
+    A, B = parts[0].strip().title(), parts[1].strip().title()
     if not A or not B:
         await update.message.reply_text("Ecris: /duel Equipe A vs Equipe B"); return
     cle = f"{A.lower()}|{B.lower()}|{update.effective_chat.id}"
@@ -94,7 +91,7 @@ async def duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         logger.error(f"Erreur duel {A} vs {B}: {e}")
         try: await msg.edit_text(f"Erreur: {e}. Reessaie /duel {A} vs {B}")
-        except: await update.message.reply_text(f"Erreur: {e}")
+        except Exception: await update.message.reply_text(f"Erreur: {e}")
     finally: DUEL_EN_COURS.discard(cle)
 
 async def texte_libre(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -140,11 +137,13 @@ def main():
     check_cles()
     threading.Thread(target=lancer_flask, daemon=True).start()
     threading.Thread(target=auto_ping, daemon=True).start()
-    app = ApplicationBuilder().token(TOKEN).build()
+    # CORRIGE : post_init passe ici, pas app.post_init = ...
+    app = ApplicationBuilder().token(TOKEN).post_init(rattraper_messages_en_retard).build()
     app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("aide", aide)); app.add_handler(CommandHandler("duel", duel))
     app.add_handler(CallbackQueryHandler(bouton)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, texte_libre))
-    app.add_error_handler(erreur_globale); app.post_init = rattraper_messages_en_retard
-    print("SNG BET BOT V6.2 lance..."); app.run_polling(drop_pending_updates=False, allowed_updates=Update.ALL_TYPES)
+    app.add_error_handler(erreur_globale)
+    print("SNG BET BOT V6.4 lance...")
+    app.run_polling(drop_pending_updates=False, allowed_updates=Update.ALL_TYPES)
 
 if __name__ == "__main__":
     main()
