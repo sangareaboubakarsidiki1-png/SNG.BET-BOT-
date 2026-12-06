@@ -1,6 +1,5 @@
-# systeme/equipe.py - SNG.BET-BOT V6.4 - Base equipes
+# systeme/equipe.py - SNG.BET-BOT V7.5 - Base equipes
 # Utilise par kittra_cerveau.py, jamais en dur dans le cerveau
-
 EQUIPES_BASE = {
     # PRO - Europe
     "Arsenal": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Meilleure defense PL"},
@@ -22,6 +21,32 @@ EQUIPES_BASE = {
     "Dortmund": {"niveau": "PRO", "pays": "Allemagne", "histoire": "Mur jaune, craque fin de match"},
     "Inter Milan": {"niveau": "PRO", "pays": "Italie", "histoire": "Tactique italienne"},
     "Napoli": {"niveau": "PRO", "pays": "Italie", "histoire": "Attaque rapide"},
+    # V7.5 - LIGUE 1 FRANCE - C'etait le trou, Marseille et Nice manquaient
+    "Marseille": {"niveau": "PRO", "pays": "France", "histoire": "Velodrome chaud, attaque forte a domicile, craque en defense"},
+    "Olympique Marseille": {"niveau": "PRO", "pays": "France", "histoire": "Velodrome chaud, attaque forte a domicile, craque en defense"},
+    "OM": {"niveau": "PRO", "pays": "France", "histoire": "Velodrome chaud, attaque forte a domicile"},
+    "Nice": {"niveau": "PRO", "pays": "France", "histoire": "Solide defense, joue en contre, fort a l'exterieur"},
+    "OGC Nice": {"niveau": "PRO", "pays": "France", "histoire": "Solide defense, joue en contre"},
+    "Monaco": {"niveau": "PRO", "pays": "France", "histoire": "Attaque rapide, jeune effectif"},
+    "AS Monaco": {"niveau": "PRO", "pays": "France", "histoire": "Attaque rapide, jeune effectif"},
+    "Lille": {"niveau": "PRO", "pays": "France", "histoire": "Solide, tactique"},
+    "LOSC Lille": {"niveau": "PRO", "pays": "France", "histoire": "Solide, tactique"},
+    "Lyon": {"niveau": "PRO", "pays": "France", "histoire": "Possession, irregulier"},
+    "Olympique Lyonnais": {"niveau": "PRO", "pays": "France", "histoire": "Possession, irregulier"},
+    "Rennes": {"niveau": "PRO", "pays": "France", "histoire": "Attaque, irregulier"},
+    "Stade Rennais": {"niveau": "PRO", "pays": "France", "histoire": "Attaque, irregulier"},
+    "Lens": {"niveau": "PRO", "pays": "France", "histoire": "Pressing, fort a domicile"},
+    "RC Lens": {"niveau": "PRO", "pays": "France", "histoire": "Pressing, fort a domicile"},
+    "Toulouse": {"niveau": "MOYEN", "pays": "France", "histoire": "Milieu de tableau"},
+    "Montpellier": {"niveau": "MOYEN", "pays": "France", "histoire": "Milieu de tableau"},
+    "Nantes": {"niveau": "MOYEN", "pays": "France", "histoire": "Defensif, joue le maintien"},
+    "Strasbourg": {"niveau": "MOYEN", "pays": "France", "histoire": "Jeune, attaque"},
+    "Brest": {"niveau": "MOYEN", "pays": "France", "histoire": "Surprend a domicile"},
+    "Le Havre": {"niveau": "MOYEN", "pays": "France", "histoire": "Defensif"},
+    "Auxerre": {"niveau": "MOYEN", "pays": "France", "histoire": "Promu, combat"},
+    "Angers": {"niveau": "MOYEN", "pays": "France", "histoire": "Promu, combat"},
+    "Saint-Etienne": {"niveau": "MOYEN", "pays": "France", "histoire": "Historique, chaudron"},
+    "Paris FC": {"niveau": "MOYEN", "pays": "France", "histoire": "Promu, Sinayoko buteur"},
     # MOYEN
     "Werder Bremen": {"niveau": "MOYEN", "pays": "Allemagne", "histoire": "Marque tot a domicile, craque apres 70e"},
     "Werder": {"niveau": "MOYEN", "pays": "Allemagne", "histoire": "Marque tot a domicile"},
