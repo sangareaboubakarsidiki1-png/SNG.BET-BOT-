@@ -1,5 +1,8 @@
-# systeme/equipe.py - SNG.BET-BOT V7.5 - Base equipes
+# systemes/equipe.py - SNG BET-BOT V8.3 - Base equipes
 # Utilise par kittra_cerveau.py, jamais en dur dans le cerveau
+# FIX V8.3 : Rajout alias equipes = EQUIPES_BASE pour corriger Erreur: 'equipes'
+# Le bot cherchait equipes en minuscule, mais le fichier avait EQUIPES_BASE en majuscule
+
 EQUIPES_BASE = {
     # PRO - Europe
     "Arsenal": {"niveau": "PRO", "pays": "Angleterre", "histoire": "Meilleure defense PL"},
@@ -64,6 +67,12 @@ EQUIPES_BASE = {
     "Stade Abidjan": {"niveau": "FAIBLE", "pays": "Cote d Ivoire", "histoire": "Jeune"},
 }
 
+# FIX V8.3 - ALIAS : C'est ca qui corrige Erreur: 'equipes'
+# main.py et kittra_cerveau.py cherchent equipes en minuscule
+# On leur donne le meme dictionnaire, en minuscule et en majuscule, pour ne plus planter
+equipes = EQUIPES_BASE
+EQUIPES = EQUIPES_BASE
+
 def _nettoyer(nom: str) -> str:
     return (nom or "").strip().lower()
 
@@ -81,3 +90,7 @@ def get_equipe(nom: str):
         if kl in n or n in kl:
             return v
     return {"niveau": "INCONNU", "pays": "inconnu", "histoire": "Nouvelle apprise"}
+
+# Alias pour que tous les imports marchent, quel que soit le nom utilise dans main.py
+get_equipe_base = get_equipe
+get_equipes = get_equipe
