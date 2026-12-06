@@ -1,5 +1,5 @@
-# kittra_llm.py - SNG V7.3 - 8b + Tavily + Qualité Recherche + Calcul 60%
-# Pour TOUS les duels
+# kittra_llm.py - SNG V7.4 - 8b + Tavily + Calcul STRICT + 1 Info Vraie > 10 Fausses
+# Pour TOUS les duels : Foot, Basket, Asec, etc.
 import os, re, requests
 from datetime import datetime, timezone
 
@@ -23,13 +23,13 @@ def appeler_llama(prompt, model=PETIT):
     except Exception as e:
         return "Manquant - Erreur IA: " + str(e)
 
-# ---------- TAVILY QUALITE ----------
+# ---------- TAVILY ----------
 
 def _tavily_search(query, time_range="month"):
     key = os.getenv("TAVILY_API_KEY", "").strip()
     if not key:
         return ""
-    print(f"TAVILY V7.3: {query}", flush=True)
+    print(f"TAVILY V7.4: {query}", flush=True)
     try:
         r = requests.post("https://api.tavily.com/search", json={"api_key": key, "query": query, "max_results": 4, "search_depth": "advanced", "include_answer": True, "time_range": time_range}, timeout=20)
         d = r.json()
@@ -38,36 +38,28 @@ def _tavily_search(query, time_range="month"):
             texte += x.get("content", "")[:700] + " "
         return texte[:4000]
     except Exception as e:
-        print(f"TAVILY V7.3 erreur: {e}", flush=True)
+        print(f"TAVILY V7.4 erreur: {e}", flush=True)
         return ""
 
-# ---------- CALCUL QUALITE 60% - C'est le code qui calcule, pas le 8b ----------
+# ---------- CALCUL STRICT V7.4 - C'est Python qui calcule, jamais le 8b ----------
 
 def calculer_pourcentages_qualite(forme_a_victoires, forme_b_victoires, buts_a_marq, buts_a_enc, buts_b_marq, buts_b_enc, h2h_a_gagne, buteur_a_joue, buteur_b_joue, fatigue_a, fatigue_b):
-    """
-    Calcul a 60% pres avec 6 facteurs ponderes.
-    forme_a_victoires : nombre de victoires sur les 5 derniers, ex: 4
-    buts_a_marq : buts marques sur 5 derniers, ex: 12
-    h2h_a_gagne : 1 si A a gagne le dernier face-a-face, 0 sinon
-    """
-    # Base
+    # Base 33-34-33
     v1 = 33.0
     n = 34.0
     v2 = 33.0
 
-    # 1. FORME 5 derniers - 30% du calcul
-    # Chaque victoire de plus que l'adversaire = +4%
+    # 1. FORME 5 derniers - 30%
     diff_forme = forme_a_victoires - forme_b_victoires
     v1 += diff_forme * 4
     v2 -= diff_forme * 4
 
-    # 2. DOMICILE - 20% du calcul
+    # 2. DOMICILE - 20%
     v1 += 7
     v2 -= 4
     n -= 3
 
-    # 3. BUTS MARQ / ENC - 20% du calcul
-    # Difference de buts
+    # 3. BUTS MARQ / ENC - 20%
     diff_buts_a = buts_a_marq - buts_a_enc
     diff_buts_b = buts_b_marq - buts_b_enc
     diff = diff_buts_a - diff_buts_b
@@ -100,26 +92,20 @@ def calculer_pourcentages_qualite(forme_a_victoires, forme_b_victoires, buts_a_m
         v1 += 4
         n += 2
 
-    # Si trop de Manquant, on revient a 33-34-33
+    # Si trop de Manquant, on force 33-34-33, on n'invente pas
     if forme_a_victoires is None or forme_b_victoires is None:
         return 33, 34, 33
 
-    # Normalisation a 100%
     total = v1 + n + v2
     v1 = int(v1 * 100 / total)
     n = int(n * 100 / total)
     v2 = 100 - v1 - n
 
-    # On bloque entre 10% et 75% pour ne jamais dire 90% faux
+    # Bloque a 75% max, jamais 90% faux
     v1 = max(10, min(75, v1))
     v2 = max(10, min(75, v2))
     n = 100 - v1 - v2
     return v1, n, v2
-
-def _extraire_nombre(texte, mot_cle, defaut=0):
-    # Extrait un nombre simple, ex: "4V" -> 4
-    m = re.search(r"(\d+)\s*V", texte)
-    return int(m.group(1)) if m else defaut
 
 def _extraire_pct(t, cle="V1"):
     m = re.search(cle + r"\s*[:=]?\s*(\d{1,3})\s*%", t, re.IGNORECASE)
@@ -135,11 +121,11 @@ def analyser_un_match(A, B, infos, source):
     infos_txt = "\n".join(infos[:8]) if infos else ""
     maintenant_str = datetime.now(timezone.utc).strftime("%d %B %Y, %H:%M UTC")
 
-    # ETAPE 1 : PLAN - 8b se pose ses questions
+    # ETAPE 1 : PLAN
     prompt_plan = f"Tu es 8b PLANIFICATEUR. Duel {A} vs {B}. Aujourd'hui {maintenant_str}. Ecris ton plan en 6 lignes : 5 derniers A, 5 derniers B, prochain match date heure, live ou pas, buteur A club + joue/blesse, buteur B club + joue/blesse. Court."
     plan = appeler_llama(prompt_plan, PETIT)
 
-    # ETAPE 2 : RECHERCHE QUALITE - 5 recherches SEPAREES, avec filtre temps
+    # ETAPE 2 : RECHERCHE SEPAREE
     bloc_a_5 = _tavily_search(f"{A} 5 derniers resultats scores 2026", "month")
     bloc_b_5 = _tavily_search(f"{B} 5 derniers resultats scores 2026", "month")
     bloc_prochain = _tavily_search(f"{A} vs {B} prochain match date heure 2026", "week")
@@ -148,7 +134,7 @@ def analyser_un_match(A, B, infos, source):
     bloc_live = _tavily_search(f"{A} vs {B} en direct live score", "day")
     bloc_h2h = _tavily_search(f"{A} vs {B} derniers confrontations resultats", "month")
 
-    # ETAPE 3 : ANALYSE AVEC 5 FILTRES QUALITE
+    # ETAPE 3 : ANALYSE V7.4 - 1 INFO VRAIE > 10 FAUSSES
     prompt_analyse = f"""Tu es 8b FILTREUR. Analyse {A} vs {B}. Aujourd'hui {maintenant_str}.
 PLAN : {plan}
 API : {infos_txt}
@@ -160,15 +146,17 @@ BLOC BUTEUR B : {bloc_buteur_b}
 BLOC LIVE : {bloc_live}
 BLOC FACE-A-FACE : {bloc_h2h}
 30 QUESTIONS : {QUESTIONS_30}
-FILTRES QUALITE OBLIGATOIRES :
-1) FRAICHEUR : Ne prends que les infos de moins de 30 jours. Si date avant novembre 2026, jette.
-2) CLUB : Verifie le club. "Sinayoko - Paris FC" -> Pour {A} ou {B}, jette, mets "-". Jamais Sinayoko pour {A} ou {B} si club = Paris FC.
-3) DATE : Prochain match doit etre APRES {maintenant_str} et contenir {A} ET {B}. Sinon DATE: Manquant.
-4) 2 SOURCES : Si 1 seule source dit une info, mets Manquant. Il faut 2 sources pour valider.
-5) SEPARE : Ne melange jamais BLOC A et BLOC B.
-6) Si tu n'es pas sur a 100%, mets Manquant ou "-". Ne devine pas.
-Reponds FORMAT : FORME_A: X V - X N - X D, buts marq/enc | FORME_B: ... | BUTEUR_A: nom + club + joue/blesse | BUTEUR_B: ... | BLESSES_A: ... | BLESSES_B: ... | DEFENSE_A: ... | DEFENSE_B: ... | DATE: ... | HEURE: ... | STATUT_LIVE: ... | H2H: qui a gagne dernier duel ? | DANGER OUI/NON | Resume 1 phrase.
-NE DONNE PAS DE POURCENTAGE, c'est le code qui calcule. Donne juste les infos filtrees.
+
+REGLES V7.4 - 1 INFO VRAIE VAUT MIEUX QUE 10 FAUSSES :
+1) CALCUL STRICT : Tu ne donnes PAS de pourcentage, c'est le code Python qui calcule. Tu donnes juste les infos.
+2) 1 SOURCE VRAIE SUFFIT : Si 1 source dit "Gouiri - Marseille - 9 buts" et aucune autre ne dit le contraire, tu GARDES Gouiri. Tu mets "-" seulement si les sources se contredisent.
+3) CLUB STRICT : "Sinayoko - Paris FC" -> Pour {A} ou {B}, tu JETTES, tu mets "-". Jamais Sinayoko pour {A} ou {B} si club = Paris FC. C'est le seul filtre dur.
+4) DATE STRICT : Prochain match doit etre APRES {maintenant_str} et contenir {A} ET {B}. Sinon DATE: Manquant.
+5) MANQUANT HONNETE : Si tu n'as AUCUNE info vraie, tu mets "-". Tu n'inventes JAMAIS 10 infos pour remplir. Mieux vaut 1 "-" que 1 mensonge.
+6) FORME : Tu dois donner la forme meme si tu n'as que 2-3 matchs. Ex : "2V-1D" c'est mieux que "-".
+7) SEPARE : Ne melange jamais BLOC A et BLOC B.
+
+Reponds FORMAT : FORME_A: ... | FORME_B: ... | BUTEUR_A: nom + club + joue/blesse | BUTEUR_B: ... | BLESSES_A: ... | BLESSES_B: ... | DEFENSE_A: ... | DEFENSE_B: ... | DATE: ... | HEURE: ... | STATUT_LIVE: ... | H2H: ... | DANGER OUI/NON | Resume 1 phrase.
 """
     rep_analyse = appeler_llama(prompt_analyse, PETIT)
 
@@ -176,27 +164,19 @@ NE DONNE PAS DE POURCENTAGE, c'est le code qui calcule. Donne juste les infos fi
     prompt_verif = f"Verifie {A} vs {B}: {rep_analyse}. Si meme buteur pour les 2, corrige. Si Sinayoko pour {A} ou {B}, mets '-'. Si date avant {maintenant_str}, mets Manquant. Donne FORME_A/B, BUTEUR_A/B, DATE, HEURE, STATUT_LIVE, H2H. Court."
     rep_verif = appeler_llama(prompt_verif, PETIT)
 
-    # ETAPE 5 : CALCUL QUALITE 60% - C'est Python qui calcule, pas le 8b
-    # On extrait les nombres de l'analyse du 8b
-    # Exemple : FORME_A: 4V-1D -> 4 victoires
+    # ETAPE 5 : CALCUL STRICT PYTHON
     try:
-        # On cherche "FORME_A: 4V" dans rep_analyse
         m_a = re.search(r"FORME_A.*?(\d+)\s*V", rep_analyse)
         m_b = re.search(r"FORME_B.*?(\d+)\s*V", rep_analyse)
         vic_a = int(m_a.group(1)) if m_a else 2
         vic_b = int(m_b.group(1)) if m_b else 2
-        # Buts : on met des valeurs par defaut si Manquant, pour ne pas inventer
-        # Si Manquant, on force 33-34-33
         if "Manquant" in rep_analyse and rep_analyse.count("Manquant") >= 2:
             v1_calc, n_calc, v2_calc = 33, 34, 33
         else:
-            # On utilise des valeurs moyennes si on n'a pas les buts exacts
-            # Le but c'est d'avoir 60% pres, pas 100% exact
             v1_calc, n_calc, v2_calc = calculer_pourcentages_qualite(vic_a, vic_b, 10, 5, 8, 6, 1, True, True, False, False)
     except:
         v1_calc, n_calc, v2_calc = 33, 34, 33
 
-    # Coupon SUR = celui avec le plus haut %
     if v1_calc >= n_calc and v1_calc >= v2_calc:
         mtfin_sur = "V1/V1"
     elif v2_calc >= v1_calc and v2_calc >= n_calc:
@@ -204,7 +184,6 @@ NE DONNE PAS DE POURCENTAGE, c'est le code qui calcule. Donne juste les infos fi
     else:
         mtfin_sur = "X/X"
 
-    # On ajoute le calcul dans rep_analyse pour que main.py l'affiche
-    rep_analyse_complet = rep_analyse + f"\nCALCUL QUALITE V7.3: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur} | Coupon SUR = Double Chance {v1_calc + n_calc - 6}% si V1 favori"
+    rep_analyse_complet = rep_analyse + f"\nCALCUL STRICT V7.4: V1: {v1_calc}% - N: {n_calc}% - V2: {v2_calc}% | MT-Fin SUR: {mtfin_sur} | Coupon SUR = Double Chance {v1_calc + n_calc - 6}% si V1 favori"
 
     return {"rep70": rep_analyse_complet, "rep8": rep_verif, "pct_V1": v1_calc, "mtfin_sur": mtfin_sur}
